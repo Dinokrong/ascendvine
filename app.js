@@ -295,21 +295,22 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   }
 
   // ---- Apply filters ----
-  function applyFilters() {
+  function matchesFilters(q) {
     var type  = filterType.value;
     var topic = filterTopic.value;
     var diff  = filterDiff.value;
     var firm  = filterFirm.value;
+    if (type  !== 'all' && q.type       !== type)  return false;
+    if (topic !== 'all' && q.topic      !== topic) return false;
+    if (diff  !== 'all' && q.difficulty !== diff)  return false;
+    if (firm  !== 'all') {
+      if (!q.firms || q.firms.indexOf(firm) === -1) return false;
+    }
+    return true;
+  }
 
-    filteredCards = QUESTIONS.filter(function(q) {
-      if (type  !== 'all' && q.type       !== type)  return false;
-      if (topic !== 'all' && q.topic      !== topic) return false;
-      if (diff  !== 'all' && q.difficulty !== diff)  return false;
-      if (firm  !== 'all') {
-        if (!q.firms || q.firms.indexOf(firm) === -1) return false;
-      }
-      return true;
-    });
+  function applyFilters() {
+    filteredCards = QUESTIONS.filter(matchesFilters);
 
     // Shuffle on each new filter set
     for (var i = filteredCards.length - 1; i > 0; i--) {
@@ -395,7 +396,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   // Keyboard shortcuts: ← → to navigate, Space to toggle answer
   document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'SELECT') return; // don't hijack dropdown keyboard nav
-    if (reportDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
+    if (reportDialog.open || addDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
     if (e.key === 'ArrowRight') {
       if (!filteredCards.length) return;
       currentIndex = (currentIndex + 1) % filteredCards.length;
@@ -494,6 +495,116 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
   });
 
+  // ---- Filter options: include every topic and firm in the questions ----
+  var NEW_OPTION = '__new__';
+
+  function optionValues(select) {
+    return Array.prototype.map.call(select.options, function(o) { return o.value; })
+      .filter(function(v) { return v !== 'all'; });
+  }
+
+  function addMissingOptions(select, values) {
+    var have = optionValues(select);
+    values.filter(function(v, i) { return v && have.indexOf(v) === -1 && values.indexOf(v) === i; })
+      .sort(function(a, b) { return a.localeCompare(b); })
+      .forEach(function(v) { select.add(new Option(v, v)); });
+  }
+
+  function syncFilterOptions() {
+    addMissingOptions(filterTopic, QUESTIONS.map(function(q) { return q.topic; }));
+    addMissingOptions(filterFirm, [].concat.apply([], QUESTIONS.map(function(q) { return q.firms || []; })));
+  }
+
+  // ---- Add a question ----
+  var addBtn    = document.getElementById('add-question-btn');
+  var addDialog = document.getElementById('add-dialog');
+  var addForm   = document.getElementById('add-form');
+  var addTopic  = document.getElementById('add-topic');
+  var addFirm   = document.getElementById('add-firm');
+  var addError  = document.getElementById('add-error');
+  var addSubmit = document.getElementById('add-submit');
+
+  // Adding needs the questions to be in the database.
+  addBtn.hidden = !fromDatabase;
+
+  function fillSelect(select, first, values, newLabel) {
+    select.innerHTML = '';
+    if (first) select.add(new Option(first.label, first.value));
+    values.forEach(function(v) { select.add(new Option(v, v)); });
+    select.add(new Option(newLabel, NEW_OPTION));
+  }
+
+  function toggleNewName(select) {
+    var input = select.parentNode.querySelector('.new-name');
+    input.hidden = select.value !== NEW_OPTION;
+    if (!input.hidden) input.focus();
+  }
+
+  addBtn.addEventListener('click', function() {
+    addForm.reset();
+    addError.textContent = '';
+    // Start from the filters the member is looking at.
+    if (filterType.value !== 'all') addForm.elements.type.value = filterType.value;
+    if (filterDiff.value !== 'all') addForm.elements.difficulty.value = filterDiff.value;
+    fillSelect(addTopic, null, optionValues(filterTopic), '+ Add a new topic…');
+    fillSelect(addFirm, { label: 'Not from a specific firm', value: '' },
+      optionValues(filterFirm).filter(function(v) { return v !== 'Unspecified'; }), '+ Add a new firm…');
+    if (filterTopic.value !== 'all') addTopic.value = filterTopic.value;
+    if (filterFirm.value !== 'all' && filterFirm.value !== 'Unspecified') addFirm.value = filterFirm.value;
+    toggleNewName(addTopic);
+    toggleNewName(addFirm);
+    addDialog.showModal();
+  });
+
+  addTopic.addEventListener('change', function() { toggleNewName(addTopic); });
+  addFirm.addEventListener('change', function() { toggleNewName(addFirm); });
+  addForm.addEventListener('input', function() { addError.textContent = ''; });
+  document.getElementById('add-cancel').addEventListener('click', function() { addDialog.close(); });
+
+  addForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var f = addForm.elements;
+    var topic = f.topic.value === NEW_OPTION ? f.newTopic.value.trim() : f.topic.value;
+    var firm  = f.firm.value === NEW_OPTION ? f.newFirm.value.trim() : f.firm.value;
+    if (f.question.value.trim().length < 10) { addError.textContent = 'Write out the full question.'; return; }
+    if (!topic) { addError.textContent = 'Type a name for the new topic.'; return; }
+    if (f.firm.value === NEW_OPTION && !firm) { addError.textContent = 'Type a name for the new firm.'; return; }
+    addSubmit.disabled = true;
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.rpc('submit_question', {
+        question: f.question.value, answer: f.answer.value, topic: topic,
+        difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value
+      });
+      if (result.error) throw result.error;
+      // Read it back so the card shows the saved spelling of the topic and firm.
+      var saved = await auth.supabase.from('question_bank')
+        .select('id, question, answer, topic, difficulty, type, firms, source').eq('id', result.data).maybeSingle();
+      if (saved.data) {
+        saved.data.reported = saved.data.source;
+        QUESTIONS.push(saved.data);
+        syncFilterOptions();
+        // Add it to the end of the current deck without reshuffling.
+        if (matchesFilters(saved.data)) {
+          filteredCards.push(saved.data);
+          if (viewMode === 'grid') { renderGrid(); }
+          else if (filteredCards.length === 1) { currentIndex = 0; renderCard(); }
+          else {
+            qbCount.textContent     = filteredCards.length.toLocaleString() + ' questions';
+            cardCounter.textContent = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
+          }
+        }
+      }
+      addDialog.close();
+      showReportToast('Question added to the Question Bank.');
+    } catch (error) {
+      addError.textContent = error.message || 'Could not add the question. Please try again.';
+    } finally {
+      addSubmit.disabled = false;
+    }
+  });
+
   // ---- Initial load ----
+  syncFilterOptions();
   applyFilters();
 }
