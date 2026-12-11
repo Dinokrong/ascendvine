@@ -152,7 +152,7 @@ function loadQuestionBank() {
       var questions = [];
       for (var from = 0; ; from += PAGE) {
         var result = await auth.supabase.from('question_bank')
-          .select('id, question, answer, topic, difficulty, type, firms, source, is_new')
+          .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed')
           .eq('active', true)
           .order('id')
           .range(from, from + PAGE - 1);
@@ -187,6 +187,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var cardAnswerSec  = document.getElementById('card-answer-section');
   var cardTopicBadge = document.getElementById('card-topic-badge');
   var cardNewBadge   = document.getElementById('card-new-badge');
+  var cardContribBadge = document.getElementById('card-contrib-badge');
   var cardCounter    = document.getElementById('card-counter');
   var showAnswerBtn  = document.getElementById('show-answer-btn');
   var hideAnswerBtn  = document.getElementById('hide-answer-btn');
@@ -235,6 +236,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var card = filteredCards[currentIndex];
     cardTopicBadge.textContent = card.topic || 'General';
     cardNewBadge.hidden        = !card.is_new;
+    cardContribBadge.hidden    = !card.is_contributed;
     cardQuestion.textContent   = card.question;
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
     cardReported.textContent   = card.reported ? 'Source: ' + card.reported : '';
@@ -279,7 +281,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         '<div class="gc-card-inner">' +
           '<div class="gc-card-front">' +
             (card.is_new ? '<span class="qb-new-badge">New</span>' : '') +
-            '<span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
+            '<div class="card-badges"><span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
+            (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by AIG member</span>' : '') + '</div>' +
             '<p class="gc-question">' + escHtml(card.question) + '</p>' +
             '<div class="gc-hint">Click to reveal answer</div>' +
           '</div>' +
@@ -617,7 +620,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       if (result.error) throw result.error;
       // Read it back so the card shows the saved spelling of the topic and firm.
       var saved = await auth.supabase.from('question_bank')
-        .select('id, question, answer, topic, difficulty, type, firms, source, is_new').eq('id', result.data).maybeSingle();
+        .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', result.data).maybeSingle();
       if (saved.data) {
         saved.data.reported = saved.data.source;
         QUESTIONS.push(saved.data);
