@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avine — Question Reports</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    .import-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: 14px; background: #fafafa; }
+    .import-panel.needed { border-color: var(--orange-pale); background: var(--orange-tint); }
+    .import-panel p { margin: 0; color: var(--text-muted); font-size: .9rem; }
+    .import-panel strong { color: var(--text); font-weight: 500; }
+    .qr-button { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .9rem; background: #fff; color: var(--text); font: inherit; font-size: .84rem; font-weight: 500; cursor: pointer; }
+    .qr-button.primary { border-color: var(--text); background: var(--text); color: #fff; }
+    .qr-button.danger { color: #b42318; }
+    .qr-button:disabled { opacity: .6; cursor: wait; }
+    .qr-summary { margin: 0 0 1rem; color: var(--text-muted); font-size: .9rem; }
+    .qr-list { display: grid; gap: 1rem; }
+    .qr-card { display: grid; gap: .9rem; padding: 1.25rem 1.35rem; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+    .qr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .75rem; color: var(--text-muted); }
+    .qr-topic { border-radius: 999px; padding: .1rem .55rem; background: #f4f4f5; color: #3f3f46; }
+    .qr-count { border-radius: 999px; padding: .1rem .55rem; background: var(--orange-tint); color: var(--orange-deeper); font-weight: 600; }
+    .qr-removed { border-radius: 999px; padding: .1rem .55rem; background: #fee4e2; color: #b42318; }
+    .qr-question { margin: 0; font-size: 1rem; line-height: 1.5; }
+    .qr-answer summary { cursor: pointer; color: var(--text-muted); font-size: .84rem; }
+    .qr-answer p { margin: .5rem 0 0; color: #3f3f46; font-size: .9rem; line-height: 1.55; white-space: pre-wrap; }
+    .qr-reports { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+    .qr-reports li { padding: .6rem .8rem; border-radius: 10px; background: #fafafa; font-size: .88rem; line-height: 1.45; }
+    .qr-reports b { font-weight: 500; }
+    .qr-reports span { display: block; margin-top: .15rem; color: var(--text-muted); font-size: .76rem; }
+    .qr-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .qr-actions .qr-button.danger { margin-left: auto; }
+    .qr-edit { display: grid; gap: .7rem; }
+    .qr-edit[hidden], .qr-actions[hidden], .import-panel[hidden] { display: none; }
+    .qr-edit label { display: grid; gap: .35rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+    .qr-edit textarea { min-height: 80px; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; line-height: 1.5; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
+    .qr-edit textarea.answer { min-height: 150px; }
+    .qr-empty { padding: 3rem 1rem; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left"><a href="home.html" class="navbar-logo">Avine</a></div>
+    <div class="nav-center">
+      <a href="questionbank.html">Question Bank</a>
+      <a href="studyguide.html">Study Guide</a>
+    </div>
+    <div class="nav-right account-nav"><a href="profile.html">Profile</a></div>
+  </nav>
+
+  <main class="admin-page">
+    <header class="admin-header">
+      <div>
+        <div class="home-eyebrow">Question Bank</div>
+        <h1>Question <em>reports</em></h1>
+        <p>Questions members flagged in the Question Bank. Fix the question, then mark it fixed, or dismiss the report.</p>
+      </div>
+    </header>
+
+    <div class="account-message" id="qr-message" role="status" aria-live="polite"></div>
+    <section class="import-panel" id="import-panel" hidden></section>
+    <p class="qr-summary" id="qr-summary"></p>
+    <section class="qr-list" id="qr-list"></section>
+  </main>
+
+  <script type="module">
+    import { supabase, requireApprovedUser } from './js/auth-client.js';
+
+    const message = document.getElementById('qr-message');
+    const importPanel = document.getElementById('import-panel');
+    const list = document.getElementById('qr-list');
+    const summary = document.getElementById('qr-summary');
+    const IMPORT_CHUNK = 500;
+    const REASONS = {
+      wrong_answer: 'Answer is wrong or incomplete',
+      unclear: 'Question is unclear',
+      typo: 'Typo or formatting',
+      duplicate: 'Duplicate question',
+      other: 'Something else'
+    };
+    let questions = [];
+
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showMessage(text, type) {
+      message.textContent = text;
+      message.className = 'account-message visible ' + type;
+    }
+
+    function formatDate(value) {
+      return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    // ---------- One-time import of questions.json ----------
+    async function renderImportPanel() {
+      const [countResult, file] = await Promise.all([
+        supabase.from('question_bank').select('id', { count: 'exact', head: true }),
+        fetch('questions.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : [])
+      ]);
+      if (countResult.error) throw countResult.error;
+      const inDatabase = countResult.count || 0;
+      const missing = file.length - inDatabase;
+
+      importPanel.hidden = false;
+      importPanel.classList.toggle('needed', missing > 0);
+      if (missing > 0) {
+        importPanel.innerHTML =
+          '<p><strong>' + (inDatabase ? missing.toLocaleString() + ' questions are not in the database yet.' : 'The Question Bank is not in the database yet.') + '</strong><br>' +
+          'Members still see the built-in list. Import the ' + file.length.toLocaleString() + ' questions so reports and edits work.</p>' +
+          '<button type="button" class="qr-button primary" id="import-button">Import questions</button>';
+        document.getElementById('import-button').addEventListener('click', event => importQuestions(file, event.target));
+      } else {
+        importPanel.innerHTML = '<p><strong>' + inDatabase.toLocaleString() + ' questions</strong> are in the database. Edits you save here are what members see.</p>';
+      }
+    }
+
+    async function importQuestions(file, button) {
+      button.disabled = true;
+      let added = 0;
+      try {
+        for (let start = 0; start < file.length; start += IMPORT_CHUNK) {
+          button.textContent = 'Importing… ' + Math.min(start + IMPORT_CHUNK, file.length).toLocaleString() + ' / ' + file.length.toLocaleString();
+          const { data, error } = await supabase.rpc('admin_import_questions', { rows: file.slice(start, start + IMPORT_CHUNK) });
+          if (error) throw error;
+          added += data;
+        }
+        showMessage('Imported ' + added.toLocaleString() + ' questions. The Question Bank now loads from the database.', 'success');
+      } catch (error) {
+        showMessage((error.message || 'Import failed.') + ' Imported ' + added.toLocaleString() + ' so far; click Import again to continue.', 'error');
+      }
+      await renderImportPanel();
+    }
+
+    // ---------- Reports ----------
+    function renderReports() {
+      summary.textContent = questions.length
+        ? questions.length + (questions.length === 1 ? ' question has' : ' questions have') + ' open reports, most reported first.'
+        : '';
+      if (!questions.length) {
+        list.innerHTML = '<div class="qr-empty">No open reports right now.</div>';
+        return;
+      }
+      list.innerHTML = questions.map(item =>
+        '<article class="qr-card" data-id="' + item.question_id + '">' +
+          '<div class="qr-meta"><span class="qr-topic">' + esc(item.topic) + '</span>' +
+            '<span class="qr-count">' + item.report_count + (Number(item.report_count) === 1 ? ' report' : ' reports') + '</span>' +
+            (item.active ? '' : '<span class="qr-removed">Removed</span>') +
+            '<span>Question #' + esc(item.question_id) + '</span></div>' +
+          '<div class="qr-view">' +
+            '<p class="qr-question">' + esc(item.question) + '</p>' +
+            '<details class="qr-answer"><summary>Show answer</summary><p>' + esc(item.answer || 'No answer.') + '</p></details>' +
+          '</div>' +
+          '<form class="qr-edit" hidden>' +
+            '<label>Question<textarea name="question" maxlength="4000" required>' + esc(item.question) + '</textarea></label>' +
+            '<label>Answer<textarea name="answer" class="answer" maxlength="8000">' + esc(item.answer) + '</textarea></label>' +
+            '<div class="qr-actions"><button type="submit" class="qr-button primary">Save and mark fixed</button>' +
+              '<button type="button" class="qr-button" data-action="cancel">Cancel</button></div>' +
+          '</form>' +
+          '<ul class="qr-reports">' + item.reports.map(report =>
+            '<li><b>' + esc(REASONS[report.reason] || report.reason) + '</b>' + (report.details ? ': ' + esc(report.details) : '') +
+              '<span>' + esc(report.reporter || 'A member') + ' · ' + esc(formatDate(report.created_at)) + '</span></li>'
+          ).join('') + '</ul>' +
+          '<div class="qr-actions qr-main-actions">' +
+            '<button type="button" class="qr-button" data-action="edit">Edit question</button>' +
+            '<button type="button" class="qr-button" data-action="fixed">Mark fixed</button>' +
+            '<button type="button" class="qr-button" data-action="dismissed">Dismiss</button>' +
+            (item.active ? '<button type="button" class="qr-button danger" data-action="remove">Remove question</button>' : '') +
+          '</div>' +
+        '</article>'
+      ).join('');
+    }
+
+    async function loadReports() {
+      const { data, error } = await supabase.rpc('admin_get_question_reports');
+      if (error) throw error;
+      questions = data || [];
+      renderReports();
+    }
+
+    async function resolve(id, status) {
+      const { error } = await supabase.rpc('admin_resolve_question_reports', { target_question: id, status });
+      if (error) throw error;
+    }
+
+    function closeCard(id, text) {
+      questions = questions.filter(item => item.question_id !== id);
+      renderReports();
+      showMessage(text, 'success');
+    }
+
+    list.addEventListener('click', async event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      const card = button.closest('.qr-card');
+      const id = Number(card.dataset.id);
+      const action = button.dataset.action;
+
+      if (action === 'edit' || action === 'cancel') {
+        card.querySelector('.qr-edit').hidden = action === 'cancel';
+        card.querySelector('.qr-view').hidden = action === 'edit';
+        card.querySelector('.qr-main-actions').hidden = action === 'edit';
+        if (action === 'edit') card.querySelector('textarea').focus();
+        return;
+      }
+
+      if (action === 'remove' && !confirm('Remove this question from the Question Bank? Members will no longer see it.')) return;
+
+      button.disabled = true;
+      try {
+        if (action === 'remove') {
+          const { error } = await supabase.rpc('admin_set_question_active', { target_question: id, active: false });
+          if (error) throw error;
+          await resolve(id, 'fixed');
+          closeCard(id, 'Question removed from the Question Bank.');
+        } else {
+          await resolve(id, action);
+          closeCard(id, action === 'fixed' ? 'Marked as fixed.' : 'Report dismissed.');
+        }
+      } catch (error) {
+        button.disabled = false;
+        showMessage(error.message || 'Something went wrong.', 'error');
+      }
+    });
+
+    list.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.target;
+      const id = Number(form.closest('.qr-card').dataset.id);
+      const save = form.querySelector('[type="submit"]');
+      save.disabled = true;
+      try {
+        const { error } = await supabase.rpc('admin_update_question', {
+          target_question: id,
+          question: form.elements.question.value,
+          answer: form.elements.answer.value
+        });
+        if (error) throw error;
+        await resolve(id, 'fixed');
+        closeCard(id, 'Question updated and marked as fixed.');
+      } catch (error) {
+        save.disabled = false;
+        showMessage(error.message || 'Could not save the question.', 'error');
+      }
+    });
+
+    try {
+      const user = await requireApprovedUser();
+      const { data, error } = await supabase.from('semester_memberships')
+        .select('role').eq('user_id', user.id).eq('role', 'admin').limit(1);
+      if (error) throw error;
+      if (!data?.length) throw new Error('This page requires an Admin role.');
+      await Promise.all([renderImportPanel(), loadReports()]);
+    } catch (error) {
+      showMessage(error.message || 'Unable to load question reports.', 'error');
+    }
+  </script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>

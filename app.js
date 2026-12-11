@@ -21,7 +21,7 @@
       // Study Guide, and their Profile.
       var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
-        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html'];
+        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -64,7 +64,8 @@
       if (has('admin')) {
         roleMenu = navMenu('Admin', [
           link('admin.html', 'Members &amp; Groups'),
-          link('quiz-admin.html', 'Manage Quizzes')
+          link('quiz-admin.html', 'Manage Quizzes'),
+          link('question-reports.html', 'Question Reports')
         ]);
       } else if (has('senior')) {
         roleMenu = navMenu('Senior', [
@@ -135,11 +136,46 @@
 ================================ */
 (function initQuestionBank() {
   if (!document.getElementById('flashcard-card')) return;
-  if (typeof QUESTIONS === 'undefined') {
-    document.getElementById('card-question').textContent = 'Error: questions.js not loaded.';
-    return;
-  }
+  loadQuestionBank()
+    .then(function(loaded) { startQuestionBank(loaded.questions, loaded.fromDatabase); })
+    .catch(function() {
+      document.getElementById('card-question').textContent = 'Could not load questions. Please refresh the page.';
+    });
+})();
 
+// Questions come from the database. Until an Admin imports them there,
+// the built-in questions.js file is used instead.
+function loadQuestionBank() {
+  var PAGE = 1000;
+  return import('./js/auth-client.js')
+    .then(async function(auth) {
+      var questions = [];
+      for (var from = 0; ; from += PAGE) {
+        var result = await auth.supabase.from('question_bank')
+          .select('id, question, answer, topic, difficulty, type, firms, source')
+          .eq('active', true)
+          .order('id')
+          .range(from, from + PAGE - 1);
+        if (result.error) throw result.error;
+        questions = questions.concat(result.data);
+        if (result.data.length < PAGE) break;
+      }
+      if (!questions.length) throw new Error('The question bank database is empty.');
+      questions.forEach(function(q) { q.reported = q.source; });
+      return { questions: questions, fromDatabase: true };
+    })
+    .catch(function() {
+      return new Promise(function(resolve, reject) {
+        var script = document.createElement('script');
+        script.src = 'questions.js';
+        script.onload = function() { resolve({ questions: QUESTIONS, fromDatabase: false }); };
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+    });
+}
+
+function startQuestionBank(QUESTIONS, fromDatabase) {
   var filteredCards = [];
   var currentIndex  = 0;
   var viewMode      = 'single'; // 'single' | 'grid'
@@ -249,6 +285,7 @@
             '<p class="gc-answer-label">Answer</p>' +
             '<p class="gc-answer">' + escHtml(card.answer || 'No answer provided.') + '</p>' +
             (card.reported ? '<p class="gc-reported">Source: ' + escHtml(card.reported) + '</p>' : '') +
+            (fromDatabase ? '<button type="button" class="gc-report" data-report="' + card.id + '">Report question</button>' : '') +
           '</div>' +
         '</div>';
 
@@ -358,6 +395,7 @@
   // Keyboard shortcuts: ← → to navigate, Space to toggle answer
   document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'SELECT') return; // don't hijack dropdown keyboard nav
+    if (reportDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
     if (e.key === 'ArrowRight') {
       if (!filteredCards.length) return;
       currentIndex = (currentIndex + 1) % filteredCards.length;
@@ -388,6 +426,74 @@
     }
   });
 
+  // ---- Report a question ----
+  var reportBtn     = document.getElementById('card-report-btn');
+  var reportDialog  = document.getElementById('report-dialog');
+  var reportForm    = document.getElementById('report-form');
+  var reportPreview = document.getElementById('report-question');
+  var reportDetails = document.getElementById('report-details');
+  var reportError   = document.getElementById('report-error');
+  var reportSubmit  = document.getElementById('report-submit');
+  var reportToast   = document.getElementById('report-toast');
+  var reportCard    = null;
+
+  // Reports need the questions to be in the database.
+  reportBtn.hidden = !fromDatabase;
+
+  function openReport(card) {
+    reportCard = card;
+    reportForm.reset();
+    reportError.textContent = '';
+    reportPreview.textContent = card.question;
+    reportDialog.showModal();
+  }
+
+  function showReportToast(text) {
+    reportToast.textContent = text;
+    reportToast.classList.add('visible');
+    clearTimeout(showReportToast.timer);
+    showReportToast.timer = setTimeout(function() { reportToast.classList.remove('visible'); }, 3000);
+  }
+
+  reportBtn.addEventListener('click', function() {
+    if (filteredCards.length) openReport(filteredCards[currentIndex]);
+  });
+
+  gridContainer.addEventListener('click', function(e) {
+    var button = e.target.closest('[data-report]');
+    if (!button) return;
+    e.stopPropagation();
+    var id = Number(button.dataset.report);
+    openReport(filteredCards.find(function(card) { return card.id === id; }));
+  }, true);
+
+  document.getElementById('report-cancel').addEventListener('click', function() { reportDialog.close(); });
+  reportForm.addEventListener('change', function() { reportError.textContent = ''; });
+
+  reportForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var reason = reportForm.elements.reason.value;
+    if (!reason) { reportError.textContent = 'Choose what is wrong with this question.'; return; }
+    if (reason === 'other' && !reportDetails.value.trim()) { reportError.textContent = 'Please describe the problem.'; return; }
+    reportSubmit.disabled = true;
+    reportError.textContent = '';
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.rpc('report_question', {
+        target_question: reportCard.id,
+        reason: reason,
+        details: reportDetails.value
+      });
+      if (result.error) throw result.error;
+      reportDialog.close();
+      showReportToast('Thanks! An Admin will review this question.');
+    } catch (error) {
+      reportError.textContent = error.message || 'Could not send the report. Please try again.';
+    } finally {
+      reportSubmit.disabled = false;
+    }
+  });
+
   // ---- Initial load ----
   applyFilters();
-})();
+}
