@@ -38,6 +38,10 @@
     .qr-edit label { display: grid; gap: .35rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
     .qr-edit textarea { min-height: 80px; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; line-height: 1.5; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
     .qr-edit textarea.answer { min-height: 150px; }
+    .qr-heading { margin: 3rem 0 .4rem; font-size: 1.35rem; font-weight: 600; }
+    .qr-new { border-radius: 999px; padding: .1rem .55rem; background: var(--orange); color: #fff; font-weight: 600; }
+    .qr-by { margin: 0; color: var(--text-muted); font-size: .84rem; }
+    .qr-by b { color: var(--text); font-weight: 500; }
     .qr-empty { padding: 3rem 1rem; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--text-muted); }
   </style>
 </head>
@@ -64,6 +68,9 @@
     <section class="import-panel" id="import-panel" hidden></section>
     <p class="qr-summary" id="qr-summary"></p>
     <section class="qr-list" id="qr-list"></section>
+    <h2 class="qr-heading">Member-added questions</h2>
+    <p class="qr-summary" id="sub-summary"></p>
+    <section class="qr-list" id="sub-list"></section>
   </main>
 
   <script type="module">
@@ -251,13 +258,74 @@
       }
     });
 
+    // ---------- Member-added questions ----------
+    const subList = document.getElementById('sub-list');
+    const subSummary = document.getElementById('sub-summary');
+    let submissions = [];
+
+    function renderSubmissions() {
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      const thisWeek = submissions.filter(item => new Date(item.created_at).getTime() > weekAgo).length;
+      subSummary.textContent = submissions.length
+        ? submissions.length + (submissions.length === 1 ? ' question' : ' questions') + ' added by members, newest first (' + thisWeek + ' this week).'
+        : '';
+      if (!submissions.length) {
+        subList.innerHTML = '<div class="qr-empty">No member-added questions yet.</div>';
+        return;
+      }
+      subList.innerHTML = submissions.map(item => {
+        const isNew = new Date(item.created_at).getTime() > Date.now() - 21 * 24 * 3600 * 1000;
+        const who = item.submitter_name || item.submitter_email || 'A former member';
+        return '<article class="qr-card" data-id="' + item.question_id + '">' +
+          '<div class="qr-meta"><span class="qr-topic">' + esc(item.topic) + '</span>' +
+            '<span>' + esc(item.difficulty) + ' · ' + (item.type === 'behavioral' ? 'Behavioral' : 'Technical') + '</span>' +
+            (item.firms && item.firms.length ? '<span>' + esc(item.firms.join(', ')) + '</span>' : '') +
+            (isNew && item.active ? '<span class="qr-new">New</span>' : '') +
+            (item.active ? '' : '<span class="qr-removed">Removed</span>') +
+            '<span>Question #' + esc(item.question_id) + '</span></div>' +
+          '<p class="qr-question">' + esc(item.question) + '</p>' +
+          '<details class="qr-answer"><summary>Show answer</summary><p>' + esc(item.answer || 'No answer.') + '</p></details>' +
+          '<p class="qr-by">Added by <b>' + esc(who) + '</b>' +
+            (item.submitter_name && item.submitter_email ? ' (' + esc(item.submitter_email) + ')' : '') +
+            ' · ' + esc(formatDate(item.created_at)) +
+            (item.details ? '<br>Interview details: ' + esc(item.details) : '') + '</p>' +
+          (item.active ? '<div class="qr-actions"><button type="button" class="qr-button danger" data-action="remove-sub">Remove question</button></div>' : '') +
+        '</article>';
+      }).join('');
+    }
+
+    async function loadSubmissions() {
+      const { data, error } = await supabase.rpc('admin_get_submitted_questions');
+      if (error) throw error;
+      submissions = data || [];
+      renderSubmissions();
+    }
+
+    subList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-action="remove-sub"]');
+      if (!button) return;
+      const id = Number(button.closest('.qr-card').dataset.id);
+      if (!confirm('Remove this question from the Question Bank? Members will no longer see it.')) return;
+      button.disabled = true;
+      try {
+        const { error } = await supabase.rpc('admin_set_question_active', { target_question: id, active: false });
+        if (error) throw error;
+        submissions = submissions.map(item => item.question_id === id ? { ...item, active: false } : item);
+        renderSubmissions();
+        showMessage('Question removed from the Question Bank.', 'success');
+      } catch (error) {
+        button.disabled = false;
+        showMessage(error.message || 'Could not remove the question.', 'error');
+      }
+    });
+
     try {
       const user = await requireApprovedUser();
       const { data, error } = await supabase.from('semester_memberships')
         .select('role').eq('user_id', user.id).eq('role', 'admin').limit(1);
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
-      await Promise.all([renderImportPanel(), loadReports()]);
+      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions()]);
     } catch (error) {
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
