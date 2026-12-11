@@ -54,6 +54,9 @@ only the groups assigned to them; Admins retain an administrative override.
      profile edits, the fair team leaderboard, and class-year quiz averages.
    - Then run `supabase/class-average-points.sql` once to show class-year
      quiz averages in points.
+   - Run `supabase/question-bank.sql` once to move the Question Bank into the
+     database and let members report questions. Then, signed in as an Admin,
+     open Admin → Question Reports and click **Import questions** once.
 9. Under Authentication, enable email/password accounts.
 10. Require email confirmation.
 11. Set the production Site URL to the deployed AscendVine URL.

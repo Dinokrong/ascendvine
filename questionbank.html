@@ -11,6 +11,34 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
   <link rel="stylesheet" href="theme.css">
+  <style>
+    /* Keep the card inside the screen on phones */
+    .flashcard-nav { width: 100%; }
+    .card-report-btn, .gc-report { margin-left: auto; border: 0; background: none; padding: .3rem .1rem; color: var(--text-muted); font: inherit; font-size: .8rem; cursor: pointer; }
+    .card-report-btn::before, .gc-report::before { content: '\2691'; margin-right: .35rem; }
+    .card-report-btn:hover, .gc-report:hover { color: var(--orange-dark); text-decoration: underline; }
+    .card-report-btn[hidden] { display: none; }
+    .gc-report { align-self: flex-start; margin: .2rem 0 0; font-size: .74rem; }
+    .report-dialog { width: min(480px, calc(100vw - 2rem)); margin: auto; inset: 0; padding: 0; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .18); }
+    .report-dialog::backdrop { background: rgba(9, 9, 11, .35); }
+    .report-dialog form { display: grid; gap: 1rem; padding: 1.5rem; }
+    .report-dialog h2 { font-size: 1.25rem; font-weight: 500; margin: 0; }
+    .report-question { margin: 0; padding: .75rem .9rem; border-radius: 10px; background: #fafafa; border: 1px solid var(--border); color: var(--text-muted); font-size: .88rem; line-height: 1.5; max-height: 7.5em; overflow: auto; }
+    .report-reasons { display: grid; gap: .4rem; border: 0; padding: 0; margin: 0; }
+    .report-reasons legend { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .4rem; }
+    .report-reasons label { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: 10px; font-size: .9rem; cursor: pointer; }
+    .report-reasons label:has(input:checked) { border-color: var(--orange); background: var(--orange-tint); }
+    .report-reasons input { accent-color: var(--orange-dark); margin: 0; }
+    .report-details-label { display: grid; gap: .4rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+    .report-dialog textarea { min-height: 84px; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
+    .report-error { margin: 0; color: #b42318; font-size: .85rem; min-height: 1.2em; }
+    .report-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+    .report-actions button { border-radius: 10px; padding: .6rem 1.1rem; font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text); }
+    .report-actions button[type="submit"] { border-color: var(--text); background: var(--text); color: #fff; }
+    .report-actions button:disabled { opacity: .6; cursor: wait; }
+    .report-toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 1rem); padding: .7rem 1rem; border-radius: 10px; background: var(--text); color: #fff; font-size: .88rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 100; }
+    .report-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+  </style>
 </head>
 <body>
 
@@ -155,6 +183,7 @@
             <div class="card-actions">
               <button class="btn-show-answer" id="show-answer-btn">Show Answer</button>
               <button class="btn-hide-answer" id="hide-answer-btn" style="display:none;">Hide Answer</button>
+              <button type="button" class="card-report-btn" id="card-report-btn" hidden>Report question</button>
             </div>
             <div class="card-answer-section" id="card-answer-section">
               <div class="card-answer-label">Answer</div>
@@ -177,8 +206,31 @@
     </main>
   </div>
 
-  <script src="questions.js"></script>
-  <script src="app.js"></script>
+  <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
+    <form id="report-form" novalidate>
+      <h2 id="report-title">Report this question</h2>
+      <p class="report-question" id="report-question"></p>
+      <fieldset class="report-reasons">
+        <legend>What's wrong?</legend>
+        <label><input type="radio" name="reason" value="wrong_answer"> The answer is wrong or incomplete</label>
+        <label><input type="radio" name="reason" value="unclear"> The question is unclear</label>
+        <label><input type="radio" name="reason" value="typo"> Typo or formatting problem</label>
+        <label><input type="radio" name="reason" value="duplicate"> Duplicate of another question</label>
+        <label><input type="radio" name="reason" value="other"> Something else</label>
+      </fieldset>
+      <label class="report-details-label">Details (optional)
+        <textarea id="report-details" maxlength="1000" placeholder="e.g. The answer says EBIT, but it should be EBITDA."></textarea>
+      </label>
+      <p class="report-error" id="report-error" role="alert"></p>
+      <div class="report-actions">
+        <button type="button" id="report-cancel">Cancel</button>
+        <button type="submit" id="report-submit">Send report</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js?v=2"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
