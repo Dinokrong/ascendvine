@@ -43,6 +43,10 @@
     .flashcard-card, .gc-card-front { position: relative; }
     .qb-new-badge { position: absolute; top: 1rem; right: 1.1rem; border-radius: 999px; padding: .15rem .6rem; background: var(--orange); color: #fff; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
     .qb-new-badge[hidden] { display: none; }
+    .card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-right: 3.5rem; }
+    .qb-contrib-badge { border: 1px solid var(--border); border-radius: 999px; padding: .15rem .6rem; background: #fff; color: var(--text-muted); font-size: .68rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+    .qb-contrib-badge::before { content: '\2605'; margin-right: .3rem; color: var(--orange); }
+    .qb-contrib-badge[hidden] { display: none; }
     .add-dialog { width: min(600px, calc(100vw - 2rem)); }
     .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
     .add-grid .wide { grid-column: 1 / -1; }
@@ -200,7 +204,10 @@
       <div class="flashcard-nav" id="flashcard-nav">
         <div class="card-container">
           <div class="flashcard-card" id="flashcard-card">
-            <span class="card-topic-badge" id="card-topic-badge">Topic</span>
+            <div class="card-badges">
+              <span class="card-topic-badge" id="card-topic-badge">Topic</span>
+              <span class="qb-contrib-badge" id="card-contrib-badge" hidden>Contributed by AIG member</span>
+            </div>
             <span class="qb-new-badge" id="card-new-badge" hidden>New</span>
             <span class="card-label">Question</span>
             <p class="card-question" id="card-question">Loading...</p>
@@ -300,7 +307,7 @@
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
