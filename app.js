@@ -543,6 +543,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   addBtn.addEventListener('click', function() {
     addForm.reset();
     addError.textContent = '';
+    aiNote.hidden = true;
     // Start from the filters the member is looking at.
     if (filterType.value !== 'all') addForm.elements.type.value = filterType.value;
     if (filterDiff.value !== 'all') addForm.elements.difficulty.value = filterDiff.value;
@@ -554,6 +555,40 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     toggleNewName(addTopic);
     toggleNewName(addFirm);
     addDialog.showModal();
+  });
+
+  // ---- AI-drafted answer ----
+  var aiBtn  = document.getElementById('ai-answer-btn');
+  var aiNote = document.getElementById('ai-note');
+
+  aiBtn.addEventListener('click', async function() {
+    var f = addForm.elements;
+    if (f.question.value.trim().length < 10) { addError.textContent = 'Write out the full question first.'; return; }
+    if (f.answer.value.trim() && !confirm('Replace your answer with an AI draft?')) return;
+    aiBtn.disabled = true;
+    aiBtn.textContent = 'Generating…';
+    addError.textContent = '';
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.functions.invoke('suggest-answer', {
+        body: {
+          question: f.question.value,
+          topic: f.topic.value === NEW_OPTION ? f.newTopic.value : f.topic.value,
+          type: f.type.value
+        }
+      });
+      if (result.error) {
+        var detail = await (result.error.context && result.error.context.json ? result.error.context.json().catch(function() { return null; }) : null);
+        throw new Error((detail && detail.error) || result.error.message);
+      }
+      f.answer.value = result.data.answer;
+      aiNote.hidden = false;
+    } catch (error) {
+      addError.textContent = error.message || 'Could not generate an answer. Please try again.';
+    } finally {
+      aiBtn.disabled = false;
+      aiBtn.innerHTML = '&#10024; AI generate';
+    }
   });
 
   addTopic.addEventListener('change', function() { toggleNewName(addTopic); });
