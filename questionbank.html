@@ -40,6 +40,9 @@
     .qb-add-btn { border: 0; border-radius: 10px; padding: .65rem 1.1rem; background: var(--text); color: #fff; font: inherit; font-size: .9rem; font-weight: 500; cursor: pointer; }
     .qb-add-btn:hover { background: #27272a; }
     .qb-add-btn[hidden] { display: none; }
+    .flashcard-card, .gc-card-front { position: relative; }
+    .qb-new-badge { position: absolute; top: 1rem; right: 1.1rem; border-radius: 999px; padding: .15rem .6rem; background: var(--orange); color: #fff; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .qb-new-badge[hidden] { display: none; }
     .add-dialog { width: min(600px, calc(100vw - 2rem)); }
     .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
     .add-grid .wide { grid-column: 1 / -1; }
@@ -198,6 +201,7 @@
         <div class="card-container">
           <div class="flashcard-card" id="flashcard-card">
             <span class="card-topic-badge" id="card-topic-badge">Topic</span>
+            <span class="qb-new-badge" id="card-new-badge" hidden>New</span>
             <span class="card-label">Question</span>
             <p class="card-question" id="card-question">Loading...</p>
             <div class="card-actions">
@@ -296,7 +300,7 @@
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
