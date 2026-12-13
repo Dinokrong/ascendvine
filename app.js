@@ -206,12 +206,14 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   // ---- Hide / show answer ----
   function hideAnswer() {
+    if (reviewRatings) reviewRatings.hidden = true;
     cardAnswerSec.classList.remove('visible');
     showAnswerBtn.style.display = 'inline-block';
     hideAnswerBtn.style.display = 'none';
   }
 
   function showAnswer() {
+    if (reviewMode) showRatings();
     cardAnswerSec.classList.add('visible');
     showAnswerBtn.style.display = 'none';
     hideAnswerBtn.style.display = 'inline-block';
@@ -327,7 +329,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
 
     currentIndex = 0;
-    if (viewMode === 'grid') {
+    if (reviewMode) {
+      renderReview();
+    } else if (viewMode === 'grid') {
       renderGrid();
     } else {
       renderCard();
@@ -388,7 +392,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     touchStartX = e.touches[0].clientX;
   }, { passive: true });
   document.addEventListener('touchend', function(e) {
-    if (viewMode !== 'single' || !filteredCards.length) return;
+    if (viewMode !== 'single' || reviewMode || !filteredCards.length) return;
     var dx = e.changedTouches[0].clientX - touchStartX;
     if (Math.abs(dx) < 50) return;
     if (dx < 0) {
@@ -403,6 +407,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'SELECT') return; // don't hijack dropdown keyboard nav
     if (reportDialog.open || addDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
+    if (reviewMode) {
+      if (e.key === ' ') { e.preventDefault(); if (!cardAnswerSec.classList.contains('visible')) showAnswer(); }
+      else if (/^[1-4]$/.test(e.key) && !reviewRatings.hidden) rateCard(Number(e.key));
+      return;
+    }
     if (e.key === 'ArrowRight') {
       if (!filteredCards.length) return;
       currentIndex = (currentIndex + 1) % filteredCards.length;
@@ -626,7 +635,10 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         QUESTIONS.push(saved.data);
         syncFilterOptions();
         // Add it to the end of the current deck without reshuffling.
-        if (matchesFilters(saved.data)) {
+        if (reviewMode) {
+          reviewPool = QUESTIONS.filter(matchesFilters);
+          updateReviewStats();
+        } else if (matchesFilters(saved.data)) {
           filteredCards.push(saved.data);
           if (viewMode === 'grid') { renderGrid(); }
           else if (filteredCards.length === 1) { currentIndex = 0; renderCard(); }
@@ -642,6 +654,187 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       addError.textContent = error.message || 'Could not add the question. Please try again.';
     } finally {
       addSubmit.disabled = false;
+    }
+  });
+
+
+  // ---- Review mode (Anki-style spaced repetition, Admin-only beta) ----
+  var NEW_PER_DAY      = 20;    // like Anki: at most 20 brand-new cards a day
+  var LEARN_AHEAD_MS   = 20 * 60 * 1000;
+  var reviewToggleGrp  = document.getElementById('review-toggle-group');
+  var reviewToggle     = document.getElementById('review-mode-toggle');
+  var gridToggleGrp    = document.getElementById('grid-toggle-group');
+  var reviewStats      = document.getElementById('review-stats');
+  var reviewDone       = document.getElementById('review-done');
+  var reviewDoneText   = document.getElementById('review-done-text');
+  var reviewRatings    = document.getElementById('review-ratings');
+  var cardNavRow       = document.getElementById('card-nav-row');
+  var reviewMode   = false;
+  var fsrsLib      = null;
+  var reviewUserId = null;
+  var progress     = {};     // question id -> saved progress
+  var reviewPool   = [];     // questions matching the filters, shuffled
+  var reviewCard   = null;
+
+  if (fromDatabase) {
+    import('./js/auth-client.js').then(function(auth) { return auth.getMyMemberships(); }).then(function(memberships) {
+      reviewToggleGrp.hidden = !memberships.some(function(item) { return item.role === 'admin'; });
+    }).catch(function() {});
+  }
+
+  async function loadProgress() {
+    var auth = await import('./js/auth-client.js');
+    fsrsLib = await import('./js/fsrs.js');
+    var who = await auth.supabase.auth.getUser();
+    reviewUserId = who.data && who.data.user && who.data.user.id;
+    progress = {};
+    for (var from = 0; ; from += 1000) {
+      var page = await auth.supabase.from('question_progress').select('*').order('question_id').range(from, from + 999);
+      if (page.error) throw page.error;
+      page.data.forEach(function(row) { progress[row.question_id] = row; });
+      if (page.data.length < 1000) break;
+    }
+  }
+
+  function startOfToday() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+
+  function reviewCounts(now) {
+    var today = startOfToday();
+    var startedToday = 0;
+    Object.keys(progress).forEach(function(id) {
+      if (new Date(progress[id].first_review) >= today) startedToday++;
+    });
+    var due = [], learningSoon = [], fresh = [], learning = 0, nextDue = null;
+    reviewPool.forEach(function(q) {
+      var p = progress[q.id];
+      if (!p) { fresh.push(q); return; }
+      var when = new Date(p.due);
+      if (p.state === 1 || p.state === 3) learning++;
+      if (when <= now) due.push(q);
+      else {
+        if ((p.state === 1 || p.state === 3) && when - now <= LEARN_AHEAD_MS) learningSoon.push(q);
+        if (!nextDue || when < nextDue) nextDue = when;
+      }
+    });
+    var byDue = function(a, b) { return new Date(progress[a.id].due) - new Date(progress[b.id].due); };
+    due.sort(byDue);
+    learningSoon.sort(byDue);
+    var newLeft = Math.min(fresh.length, Math.max(0, NEW_PER_DAY - startedToday));
+    return { due: due, learningSoon: learningSoon, fresh: fresh, newLeft: newLeft, learning: learning, nextDue: nextDue };
+  }
+
+  function updateReviewStats() {
+    var c = reviewCounts(new Date());
+    document.getElementById('review-due').textContent      = c.due.length.toLocaleString();
+    document.getElementById('review-new').textContent      = c.newLeft.toLocaleString();
+    document.getElementById('review-learning').textContent = c.learning.toLocaleString();
+    var studied = reviewPool.filter(function(q) { return progress[q.id]; }).length;
+    qbCount.textContent = reviewPool.length.toLocaleString() + ' questions · ' + studied.toLocaleString() + ' studied';
+    return c;
+  }
+
+  function renderReview() {
+    // Shuffled once per filter change, so new cards come in a random but steady order.
+    reviewPool = QUESTIONS.filter(matchesFilters);
+    for (var i = reviewPool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = reviewPool[i]; reviewPool[i] = reviewPool[j]; reviewPool[j] = tmp;
+    }
+    showNextReview();
+  }
+
+  function showNextReview() {
+    var c = updateReviewStats();
+    // Due cards first, then today's new cards, then learning cards coming up within 20 minutes.
+    reviewCard = c.due[0] || (c.newLeft > 0 ? c.fresh[0] : null) || c.learningSoon[0] || null;
+    noResults.style.display = 'none';
+    if (!reviewCard) {
+      flashcardNav.style.display = 'none';
+      reviewDone.hidden = false;
+      if (!reviewPool.length) reviewDoneText.textContent = 'No questions match these filters.';
+      else if (c.nextDue) reviewDoneText.textContent = 'Next card is due in ' + fsrsLib.formatWait(c.nextDue) + ' (' +
+        c.nextDue.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ').' +
+        (c.fresh.length && !c.newLeft ? ' You’ve started ' + NEW_PER_DAY + ' new cards today; more tomorrow.' : '');
+      else reviewDoneText.textContent = c.fresh.length ? 'You’ve started ' + NEW_PER_DAY + ' new cards today. Come back tomorrow for more.' : 'You’ve studied every card here.';
+      return;
+    }
+    reviewDone.hidden = true;
+    filteredCards = [reviewCard];
+    currentIndex = 0;
+    renderCard();
+    qbCount.textContent = reviewPool.length.toLocaleString() + ' questions · ' +
+      reviewPool.filter(function(q) { return progress[q.id]; }).length.toLocaleString() + ' studied';
+    cardCounter.textContent = progress[reviewCard.id] ? '' : 'New card';
+  }
+
+  function showRatings() {
+    if (!reviewCard) return;
+    var now = new Date();
+    var options = fsrsLib.schedule(progress[reviewCard.id] || fsrsLib.emptyCard(now), now);
+    reviewRatings.querySelectorAll('.rate-btn').forEach(function(btn) {
+      btn.disabled = false;
+      btn.querySelector('small').textContent = fsrsLib.formatWait(options[btn.dataset.rating].due, now);
+    });
+    reviewRatings.hidden = false;
+  }
+
+  async function rateCard(rating) {
+    if (!reviewCard) return;
+    var card = reviewCard;
+    var now  = new Date();
+    var before = progress[card.id];
+    var next = fsrsLib.schedule(before || fsrsLib.emptyCard(now), now)[rating];
+    var row = {
+      user_id: reviewUserId, question_id: card.id, state: next.state,
+      stability: next.stability, difficulty: next.difficulty, due: next.due,
+      last_review: next.last_review, reps: next.reps, lapses: next.lapses, updated_at: now.toISOString()
+    };
+    reviewRatings.querySelectorAll('.rate-btn').forEach(function(btn) { btn.disabled = true; });
+    progress[card.id] = Object.assign({ first_review: before ? before.first_review : now.toISOString() }, row);
+    showNextReview();
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.from('question_progress').upsert(row, { onConflict: 'user_id,question_id' });
+      if (result.error) throw result.error;
+    } catch (error) {
+      if (before) progress[card.id] = before; else delete progress[card.id];
+      updateReviewStats();
+      showReportToast('Couldn’t save that rating. Check your connection and try again.');
+    }
+  }
+
+  reviewRatings.addEventListener('click', function(e) {
+    var btn = e.target.closest('.rate-btn');
+    if (btn && !btn.disabled) rateCard(Number(btn.dataset.rating));
+  });
+
+  reviewToggle.addEventListener('change', async function() {
+    if (reviewToggle.checked) {
+      reviewToggle.disabled = true;
+      try {
+        await loadProgress();
+      } catch (error) {
+        reviewToggle.checked = false;
+        reviewToggle.disabled = false;
+        showReportToast('Couldn’t load your review progress. Please try again.');
+        return;
+      }
+      reviewToggle.disabled = false;
+      if (viewToggle.checked) { viewToggle.checked = false; viewToggle.dispatchEvent(new Event('change')); }
+      reviewMode = true;
+      gridToggleGrp.hidden = true;
+      cardNavRow.hidden = true;
+      reviewStats.hidden = false;
+      renderReview();
+    } else {
+      reviewMode = false;
+      reviewCard = null;
+      gridToggleGrp.hidden = false;
+      cardNavRow.hidden = false;
+      reviewStats.hidden = true;
+      reviewDone.hidden = true;
+      reviewRatings.hidden = true;
+      applyFilters();
     }
   });
 
