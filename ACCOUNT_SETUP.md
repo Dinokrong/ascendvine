@@ -65,6 +65,9 @@ only the groups assigned to them; Admins retain an administrative override.
      members added as "Contributed by AIG member".
    - Run `supabase/question-submissions-admin.sql` once so Admins can see who
      added each question on Admin → Question Reports.
+   - Run `supabase/question-progress.sql` once for Review mode (Anki-style
+     spaced repetition) in the Question Bank. It's an Admin-only beta; the file
+     explains how to open it to all members.
 9. Under Authentication, enable email/password accounts.
 10. Require email confirmation.
 11. Set the production Site URL to the deployed AscendVine URL.

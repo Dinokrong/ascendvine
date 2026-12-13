@@ -47,6 +47,21 @@
     .qb-contrib-badge { border: 1px solid var(--border); border-radius: 999px; padding: .15rem .6rem; background: #fff; color: var(--text-muted); font-size: .68rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
     .qb-contrib-badge::before { content: '\2605'; margin-right: .3rem; color: var(--orange); }
     .qb-contrib-badge[hidden] { display: none; }
+    .view-toggle-group[hidden], .review-stats[hidden], .review-done[hidden], .review-ratings[hidden], .card-nav-row[hidden] { display: none; }
+    .beta-tag { margin-left: .2rem; border-radius: 999px; padding: .05rem .4rem; background: var(--orange-tint); color: var(--orange-deeper); font-size: .62rem; font-weight: 600; letter-spacing: .04em; }
+    .review-stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem 1.1rem; width: 100%; max-width: 720px; margin: 0 auto 1rem; color: var(--text-muted); font-size: .86rem; }
+    .review-stats b { color: var(--text); font-weight: 600; }
+    #review-due { color: #1d4ed8; } #review-new { color: var(--orange-deeper); } #review-learning { color: #b42318; }
+    .review-hint { flex-basis: 100%; text-align: center; font-size: .78rem; }
+    .review-done { max-width: 520px; margin: 3rem auto; padding: 2.5rem 1.5rem; border: 1px dashed var(--border); border-radius: 16px; text-align: center; }
+    .review-done h2 { margin: 0 0 .4rem; font-size: 1.3rem; }
+    .review-done p { margin: 0; color: var(--text-muted); }
+    .review-ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: 1.25rem; }
+    .rate-btn { display: grid; gap: .1rem; justify-items: center; border: 1px solid var(--border); border-radius: 12px; padding: .6rem .4rem; background: #fff; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+    .rate-btn small { color: var(--text-muted); font-size: .72rem; font-weight: 400; }
+    .rate-btn.again { color: #b42318; } .rate-btn.hard { color: #92400e; } .rate-btn.good { color: #15803d; } .rate-btn.easy { color: #1d4ed8; }
+    .rate-btn:hover { border-color: currentColor; }
+    .rate-btn:disabled { opacity: .6; cursor: wait; }
     .add-dialog { width: min(600px, calc(100vw - 2rem)); }
     .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
     .add-grid .wide { grid-column: 1 / -1; }
@@ -184,7 +199,15 @@
 
     <button class="btn-reset-filters" id="btn-reset-filters" title="Clear all filters">&#10005; Reset</button>
 
-    <div class="view-toggle-group">
+    <div class="view-toggle-group review-toggle-group" id="review-toggle-group" hidden>
+      <span class="view-toggle-label">Review <span class="beta-tag">Beta</span></span>
+      <label class="toggle-switch" title="Spaced repetition: cards come back right before you'd forget them">
+        <input type="checkbox" id="review-mode-toggle">
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="view-toggle-group" id="grid-toggle-group">
       <span class="view-toggle-label">Grid</span>
       <label class="toggle-switch" title="Show all cards as grid">
         <input type="checkbox" id="view-mode-toggle">
@@ -200,6 +223,18 @@
 
       <!-- Grid mode -->
       <div id="grid-cards-container" class="grid-cards-container" style="display:none;"></div>
+
+      <div class="review-stats" id="review-stats" hidden>
+        <span><b id="review-due">0</b> due</span>
+        <span><b id="review-new">0</b> new</span>
+        <span><b id="review-learning">0</b> learning</span>
+        <span class="review-hint">Show the answer, then rate how well you knew it.</span>
+      </div>
+
+      <div class="review-done" id="review-done" hidden>
+        <h2>All caught up</h2>
+        <p id="review-done-text">Nothing left to review with these filters.</p>
+      </div>
 
       <div class="flashcard-nav" id="flashcard-nav">
         <div class="card-container">
@@ -221,9 +256,15 @@
               <p class="card-answer-text" id="card-answer-text"></p>
               <p class="card-reported" id="card-reported" hidden></p>
             </div>
+            <div class="review-ratings" id="review-ratings" hidden>
+              <button type="button" class="rate-btn again" data-rating="1"><span>Again</span><small></small></button>
+              <button type="button" class="rate-btn hard" data-rating="2"><span>Hard</span><small></small></button>
+              <button type="button" class="rate-btn good" data-rating="3"><span>Good</span><small></small></button>
+              <button type="button" class="rate-btn easy" data-rating="4"><span>Easy</span><small></small></button>
+            </div>
           </div>
         </div>
-        <div class="card-nav-row">
+        <div class="card-nav-row" id="card-nav-row">
           <button class="arrow-btn" id="prev-btn" aria-label="Previous">&#8592;</button>
           <button class="arrow-btn" id="next-btn" aria-label="Next">&#8594;</button>
         </div>
@@ -307,7 +348,7 @@
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
