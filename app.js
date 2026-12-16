@@ -851,6 +851,16 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         }
       }
       var auth = await import('./js/auth-client.js');
+      if (!f.answer.value.trim() && f.autoAi.checked) {
+        addSubmit.textContent = 'Writing answer…';
+        try {
+          var drafted = await auth.supabase.functions.invoke('suggest-answer', { body: { question: f.question.value, topic: topic, type: f.type.value } });
+          if (!drafted.error && drafted.data && drafted.data.answer) {
+            f.answer.value = drafted.data.answer;
+            addForm.dataset.aiAnswer = '1';
+          }
+        } catch (e) { /* add it without an answer */ }
+      }
       var result = await auth.supabase.rpc('submit_question', {
         question: f.question.value, answer: f.answer.value, topic: topic,
         difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value,
@@ -864,6 +874,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       addError.textContent = error.message || 'Could not add the question. Please try again.';
     } finally {
       addSubmit.disabled = false;
+      addSubmit.textContent = 'Add question';
     }
   });
 
@@ -1056,7 +1067,6 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var importText    = document.getElementById('import-text');
   var importFirm    = document.getElementById('import-firm');
   var importDetails = document.getElementById('import-details');
-  var importAiAnswers = document.getElementById('import-ai-answers');
   var importRowsEl  = document.getElementById('import-rows');
   var importError   = document.getElementById('import-error');
   var importSubmit  = document.getElementById('import-submit');
@@ -1147,7 +1157,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     (data.questions || []).forEach(function(q, i) {
       var parent = typeof q.follow_up_of === 'number' && /follow[\s-]*up|followup/i.test(importText.value) ? rowOf[q.follow_up_of] : undefined;
       if (parent) { parent.followUps.push(q.question); rowOf[i] = parent; return; }
-      var row = { base: q.question, followUps: [], type: q.type, difficulty: q.difficulty, topic: q.topic, include: true };
+      var row = { base: q.question, followUps: [], type: q.type, difficulty: q.difficulty, topic: q.topic, include: true, answer: '', autoAi: true };
       rowOf[i] = row;
       parents.push(row);
     });
@@ -1182,7 +1192,12 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           '<select data-field="type" aria-label="Type"' + (row.done ? ' disabled' : '') + '>' + typeOpts + '</select>' +
           '<select data-field="difficulty" aria-label="Difficulty"' + (row.done ? ' disabled' : '') + '>' + diffOpts + '</select>' +
           '<input class="topic" type="text" data-field="topic" list="import-topic-list" maxlength="60" aria-label="Topic" placeholder="Topic" value="' + escHtml(row.topic || '') + '"' + (row.done ? ' disabled' : '') + '>' +
-        '</div>' + (row.done ? '' : match) +
+        '</div>' +
+        (row.done ? '' : '<div class="import-answer"' + (row.action === 'new' ? '' : ' hidden') + '>' +
+          '<textarea data-field="answer" maxlength="8000" placeholder="Your answer (optional)">' + escHtml(row.answer || '') + '</textarea>' +
+          '<label class="auto-ai"><input type="checkbox" data-field="autoAi"' + (row.autoAi ? ' checked' : '') + '> &#10024; If I leave it blank, write an AI answer</label>' +
+        '</div>') +
+        (row.done ? '' : match) +
       '</div>';
     }).join('');
     updateImportSummary();
@@ -1212,7 +1227,12 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     if (!rowEl) return;
     var row = importRows[Number(rowEl.dataset.row)];
     importError.textContent = '';
-    if (el.type === 'radio') row.action = el.value;
+    if (el.type === 'radio') {
+      row.action = el.value;
+      var answerBox = rowEl.querySelector('.import-answer');
+      if (answerBox) answerBox.hidden = row.action !== 'new';
+    }
+    else if (el.dataset.field === 'autoAi') row.autoAi = el.checked;
     else if (el.dataset.field === 'include') { row.include = el.checked; rowEl.classList.toggle('off', !el.checked); }
     else if (el.dataset.field) row[el.dataset.field] = el.value;
     updateImportSummary();
@@ -1260,8 +1280,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       return;
     }
     var auth = await import('./js/auth-client.js');
-    var newRows = todo.filter(function(r) { return r.action === 'new'; });
-    if (importAiAnswers.checked && newRows.length) {
+    // Members' own answers are used as typed; blank ones get an AI answer if that row's tick is on.
+    var newRows = todo.filter(function(r) { return r.action === 'new' && !r.answer.trim() && r.autoAi; });
+    if (newRows.length) {
       var written = 0;
       importSubmit.textContent = 'Writing answers 0/' + newRows.length + '…';
       // 3 at a time; a question whose answer fails is still added, just without an answer.
@@ -1287,10 +1308,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       try {
         if (row.action === 'new') {
           var result = await auth.supabase.rpc('submit_question', {
-            question: row.question, answer: importAiAnswers.checked && row.aiAnswer ? row.aiAnswer : '',
+            question: row.question,
+            answer: row.answer.trim() || (row.autoAi && row.aiAnswer) || '',
             topic: row.topic.trim(), difficulty: row.difficulty,
             type: row.type, firm: firm, details: details,
-            answer_is_ai: !!(importAiAnswers.checked && row.aiAnswer)
+            answer_is_ai: !row.answer.trim() && !!(row.autoAi && row.aiAnswer)
           });
           if (result.error) throw result.error;
           await showSavedQuestion(result.data);
