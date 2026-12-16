@@ -161,7 +161,19 @@ function loadQuestionBank() {
         if (result.data.length < PAGE) break;
       }
       if (!questions.length) throw new Error('The question bank database is empty.');
-      questions.forEach(function(q) { q.reported = q.source; });
+      questions.forEach(function(q) { q.reported = q.source; q.sightings = []; });
+      // Interviews members attached to existing questions ("Same question").
+      try {
+        var byId = {};
+        questions.forEach(function(q) { byId[q.id] = q; });
+        for (var start = 0; ; start += PAGE) {
+          var seen = await auth.supabase.from('question_sightings')
+            .select('question_id, firm, details, created_at').order('created_at').range(start, start + PAGE - 1);
+          if (seen.error) break;
+          seen.data.forEach(function(row) { if (byId[row.question_id]) byId[row.question_id].sightings.push(row); });
+          if (seen.data.length < PAGE) break;
+        }
+      } catch (ignore) {}
       return { questions: questions, fromDatabase: true };
     })
     .catch(function() {
@@ -240,6 +252,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     cardNewBadge.hidden        = !card.is_new;
     cardContribBadge.hidden    = !card.is_contributed;
     cardQuestion.textContent   = card.question;
+    renderSightings(card);
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
     cardReported.textContent   = card.reported ? 'Source: ' + card.reported : '';
     cardReported.hidden        = !card.reported;
@@ -256,6 +269,22 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       cardTopicBadge.style.color      = '#888888';
       cardTopicBadge.style.borderColor = '#DDD7CD';
     }
+  }
+
+  // "Asked in member interviews: Evercore (SA 2026, superday) · CIBC"
+  function sightingLabel(row) {
+    if (row.firm && row.details) return row.firm + ' (' + row.details + ')';
+    return row.firm || row.details;
+  }
+
+  function renderSightings(card) {
+    var el = document.getElementById('card-sightings');
+    var rows = card.sightings || [];
+    el.hidden = !rows.length;
+    if (!rows.length) return;
+    var labels = rows.map(sightingLabel);
+    var shown = labels.slice(0, 4).join(' · ') + (labels.length > 4 ? ' · +' + (labels.length - 4) + ' more' : '');
+    el.innerHTML = '<b>Asked in ' + rows.length + (rows.length === 1 ? ' member interview' : ' member interviews') + ':</b> ' + escHtml(shown);
   }
 
   // ---- Grid render ----
@@ -559,6 +588,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     addForm.reset();
     addError.textContent = '';
     aiNote.hidden = true;
+    similarBox.hidden = true;
+    similarShown = [];
     // Start from the filters the member is looking at.
     if (filterType.value !== 'all') addForm.elements.type.value = filterType.value;
     if (filterDiff.value !== 'all') addForm.elements.difficulty.value = filterDiff.value;
@@ -570,6 +601,77 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     toggleNewName(addTopic);
     toggleNewName(addFirm);
     addDialog.showModal();
+  });
+
+
+  // ---- "Already in the Question Bank?" suggestions ----
+  var similarBox  = document.getElementById('similar-box');
+  var similarList = document.getElementById('similar-list');
+  var findSimilar = null;
+  var similarTimer = null;
+  var similarShown = [];
+
+  function refreshSimilar() {
+    var text = addForm.elements.question.value.trim();
+    if (text.length < 8) { similarBox.hidden = true; return; }
+    var run = function() {
+      similarShown = findSimilar(text, 3, 0.3);
+      similarBox.hidden = !similarShown.length;
+      similarList.innerHTML = similarShown.map(function(match, i) {
+        var q = match.question;
+        var firms = (q.firms || []).filter(function(f) { return f && f !== 'Unspecified'; });
+        return '<li><p class="similar-q">' + escHtml(q.question) + '</p>' +
+          '<span class="similar-meta">' + (match.score >= 0.65 ? '<span class="similar-match">Very similar</span> · ' : '') +
+            escHtml(q.topic || 'General') + (firms.length ? ' · Reported at ' + escHtml(firms.slice(0, 3).join(', ')) + (firms.length > 3 ? ' +' + (firms.length - 3) : '') : '') + '</span>' +
+          '<button type="button" class="same-btn" data-similar="' + i + '">Same question</button></li>';
+      }).join('');
+    };
+    if (findSimilar) return run();
+    import('./js/similar.js').then(function(lib) {
+      findSimilar = lib.buildIndex(QUESTIONS);
+      run();
+    }).catch(function() { similarBox.hidden = true; });
+  }
+
+  addForm.elements.question.addEventListener('input', function() {
+    clearTimeout(similarTimer);
+    similarTimer = setTimeout(refreshSimilar, 250);
+  });
+
+  similarList.addEventListener('click', async function(e) {
+    var btn = e.target.closest('[data-similar]');
+    if (!btn) return;
+    var match = similarShown[Number(btn.dataset.similar)];
+    if (!match) return;
+    var f = addForm.elements;
+    var firm = f.firm.value === NEW_OPTION ? f.newFirm.value.trim() : f.firm.value;
+    var details = f.details.value.trim();
+    if (f.firm.value === NEW_OPTION && !firm) { addError.textContent = 'Type a name for the new firm.'; f.newFirm.focus(); return; }
+    if (!firm && !details) {
+      addError.textContent = 'Pick the firm under "Reported at" or add interview details, then click Same question again.';
+      f.firm.focus();
+      return;
+    }
+    btn.disabled = true;
+    addError.textContent = '';
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.rpc('add_question_sighting', { target_question: match.question.id, firm: firm, details: details });
+      if (result.error) throw result.error;
+      // Update this page without reloading: the card's interview line and its firms.
+      var q = match.question;
+      var saved = await auth.supabase.from('question_bank').select('firms').eq('id', q.id).maybeSingle();
+      if (saved.data) q.firms = saved.data.firms;
+      q.sightings = (q.sightings || []).concat([{ question_id: q.id, firm: firm ? (q.firms || []).find(function(x) { return x.toLowerCase() === firm.toLowerCase(); }) || firm : null, details: details || null, created_at: new Date().toISOString() }]);
+      syncFilterOptions();
+      if (!reviewMode && viewMode === 'single' && filteredCards[currentIndex] === q) renderSightings(q);
+      if (!reviewMode && viewMode === 'grid') renderGrid();
+      addDialog.close();
+      showReportToast('Thanks! Your interview was added to the existing question.');
+    } catch (error) {
+      btn.disabled = false;
+      addError.textContent = error.message || 'Could not save that. Please try again.';
+    }
   });
 
   // ---- AI-drafted answer ----
@@ -632,7 +734,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', result.data).maybeSingle();
       if (saved.data) {
         saved.data.reported = saved.data.source;
+        saved.data.sightings = [];
         QUESTIONS.push(saved.data);
+        findSimilar = null; // include it in future suggestions
         syncFilterOptions();
         // Add it to the end of the current deck without reshuffling.
         if (reviewMode) {
