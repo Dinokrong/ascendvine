@@ -38,7 +38,15 @@
     .qr-edit label { display: grid; gap: .35rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
     .qr-edit textarea { min-height: 80px; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; line-height: 1.5; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
     .qr-edit textarea.answer { min-height: 150px; }
-    .qr-heading { margin: 3rem 0 .4rem; font-size: 1.35rem; font-weight: 600; }
+    .qr-heading { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .qr-fold { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem; }
+    .qr-fold > summary { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; cursor: pointer; list-style: none; user-select: none; }
+    .qr-fold > summary::-webkit-details-marker { display: none; }
+    .qr-fold > summary::before { content: '\25B8'; display: inline-block; width: 1.1rem; font-size: 1.15rem; line-height: 1; color: var(--text); transition: transform .15s ease; }
+    .qr-fold[open] > summary::before { transform: rotate(90deg); }
+    .qr-fold > summary:hover .qr-heading { text-decoration: underline; text-underline-offset: 4px; }
+    .qr-badge { min-width: 1.6rem; border-radius: 999px; padding: .1rem .55rem; background: #f4f4f5; color: #3f3f46; font-size: .8rem; font-weight: 600; text-align: center; }
+    .qr-badge.has-items { background: var(--orange-tint); color: var(--orange-deeper); }
     .qr-new { border-radius: 999px; padding: .1rem .55rem; background: var(--orange); color: #fff; font-weight: 600; }
     .qr-by { margin: 0; color: var(--text-muted); font-size: .84rem; }
     .qr-by b { color: var(--text); font-weight: 500; }
@@ -71,14 +79,21 @@
 
     <div class="account-message" id="qr-message" role="status" aria-live="polite"></div>
     <section class="import-panel" id="import-panel" hidden></section>
-    <p class="qr-summary" id="qr-summary"></p>
-    <section class="qr-list" id="qr-list"></section>
-    <h2 class="qr-heading">Possible duplicates</h2>
-    <p class="qr-summary" id="dup-summary">Checking member-added questions against the bank…</p>
-    <section class="qr-list" id="dup-list"></section>
-    <h2 class="qr-heading">Member-added questions</h2>
-    <p class="qr-summary" id="sub-summary"></p>
-    <section class="qr-list" id="sub-list"></section>
+    <details class="qr-fold" data-fold="reports" open>
+      <summary><h2 class="qr-heading">Open reports</h2><span class="qr-badge" id="count-reports">…</span></summary>
+      <p class="qr-summary" id="qr-summary"></p>
+      <section class="qr-list" id="qr-list"></section>
+    </details>
+    <details class="qr-fold" data-fold="duplicates" open>
+      <summary><h2 class="qr-heading">Possible duplicates</h2><span class="qr-badge" id="count-duplicates">…</span></summary>
+      <p class="qr-summary" id="dup-summary">Checking member-added questions against the bank…</p>
+      <section class="qr-list" id="dup-list"></section>
+    </details>
+    <details class="qr-fold" data-fold="submissions" open>
+      <summary><h2 class="qr-heading">Member-added questions</h2><span class="qr-badge" id="count-submissions">…</span></summary>
+      <p class="qr-summary" id="sub-summary"></p>
+      <section class="qr-list" id="sub-list"></section>
+    </details>
   </main>
 
   <script type="module">
@@ -156,6 +171,7 @@
 
     // ---------- Reports ----------
     function renderReports() {
+      setCount('reports', questions.length);
       summary.textContent = questions.length
         ? questions.length + (questions.length === 1 ? ' question has' : ' questions have') + ' open reports, most reported first.'
         : '';
@@ -274,6 +290,7 @@
     function renderSubmissions() {
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
       const thisWeek = submissions.filter(item => new Date(item.created_at).getTime() > weekAgo).length;
+      setCount('submissions', submissions.length);
       subSummary.textContent = submissions.length
         ? submissions.length + (submissions.length === 1 ? ' question' : ' questions') + ' added by members, newest first (' + thisWeek + ' this week).'
         : '';
@@ -355,6 +372,7 @@
     }
 
     function renderDuplicates() {
+      setCount('duplicates', dupPairs.length);
       dupSummary.textContent = dupPairs.length
         ? dupPairs.length + (dupPairs.length === 1 ? ' pair looks' : ' pairs look') + ' like the same question. Merging keeps one card and moves the other\u2019s firms and interview tags onto it.'
         : '';
@@ -400,6 +418,18 @@
       }
     });
 
+    // ---------- Foldable sections (remembered on this device) ----------
+    function setCount(name, value) {
+      const badge = document.getElementById('count-' + name);
+      badge.textContent = value;
+      badge.classList.toggle('has-items', Number(value) > 0);
+    }
+    document.querySelectorAll('.qr-fold').forEach(fold => {
+      const key = 'qr-fold-' + fold.dataset.fold;
+      if (localStorage.getItem(key) === 'closed') fold.open = false;
+      fold.addEventListener('toggle', () => localStorage.setItem(key, fold.open ? 'open' : 'closed'));
+    });
+
     async function loadSubmissions() {
       const { data, error } = await supabase.rpc('admin_get_submitted_questions');
       if (error) throw error;
@@ -431,7 +461,7 @@
         .select('role').eq('user_id', user.id).eq('role', 'admin').limit(1);
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
-      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions(), loadDuplicates().catch(error => { dupSummary.textContent = 'Could not check for duplicates: ' + (error.message || 'error'); })]);
+      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions(), loadDuplicates().catch(error => { setCount('duplicates', '!'); dupSummary.textContent = 'Could not check for duplicates: ' + (error.message || 'error'); })]);
     } catch (error) {
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
