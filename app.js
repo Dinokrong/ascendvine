@@ -152,7 +152,7 @@ function loadQuestionBank() {
       var questions = [];
       for (var from = 0; ; from += PAGE) {
         var result = await auth.supabase.from('question_bank')
-          .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed')
+          .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai')
           .eq('active', true)
           .order('id')
           .range(from, from + PAGE - 1);
@@ -196,6 +196,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var cardQuestion   = document.getElementById('card-question');
   var cardAnswerText = document.getElementById('card-answer-text');
   var cardReported   = document.getElementById('card-reported');
+  var cardAiNote     = document.getElementById('card-ai-note');
   var cardAnswerSec  = document.getElementById('card-answer-section');
   var cardTopicBadge = document.getElementById('card-topic-badge');
   var cardNewBadge   = document.getElementById('card-new-badge');
@@ -254,6 +255,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     cardQuestion.textContent   = card.question;
     renderSightings(card);
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
+    cardAiNote.hidden          = !(card.answer_ai && card.answer);
     cardReported.textContent   = card.reported ? 'Source: ' + card.reported : '';
     cardReported.hidden        = !card.reported || (card.is_contributed && (card.sightings || []).length > 0);
     cardCounter.textContent    = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
@@ -329,6 +331,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             '<span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
             '<p class="gc-answer-label">Answer</p>' +
             '<p class="gc-answer">' + escHtml(card.answer || 'No answer provided.') + '</p>' +
+            (card.answer_ai && card.answer ? '<p class="gc-ai-note">&#10024; AI-generated answer. If it\u2019s wrong, please report it.</p>' : '') +
             (card.reported ? '<p class="gc-reported">Source: ' + escHtml(card.reported) + '</p>' : '') +
             (fromDatabase ? '<button type="button" class="gc-report" data-report="' + card.id + '">Report question</button>' : '') +
           '</div>' +
@@ -481,6 +484,13 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   // ---- Report a question ----
   var reportBtn     = document.getElementById('card-report-btn');
+  // "If it's wrong, please report it" on AI-written answers: opens the report form set to "answer is wrong".
+  document.getElementById('card-ai-report').addEventListener('click', function() {
+    if (!filteredCards.length || !fromDatabase) return;
+    openReport(filteredCards[currentIndex]);
+    var wrong = reportForm.querySelector('input[name="reason"][value="wrong_answer"]');
+    if (wrong) wrong.checked = true;
+  });
   var reportDialog  = document.getElementById('report-dialog');
   var reportForm    = document.getElementById('report-form');
   var reportPreview = document.getElementById('report-question');
@@ -597,6 +607,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     delete addForm.dataset.confirmedNew;
     addError.textContent = '';
     aiNote.hidden = true;
+    addForm.dataset.aiAnswer = '';
     similarBox.hidden = true;
     similarShown = [];
     // Start from the filters the member is looking at.
@@ -728,7 +739,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var auth = await import('./js/auth-client.js');
     var maxId = QUESTIONS.reduce(function(m, q) { return Math.max(m, q.id || 0); }, 0);
     var result = await auth.supabase.from('question_bank')
-      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed')
+      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai')
       .eq('active', true).gt('id', maxId).order('id').limit(200);
     if (result.error || !result.data.length) return [];
     result.data.forEach(function(q) {
@@ -754,7 +765,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   async function showSavedQuestion(id) {
     var auth = await import('./js/auth-client.js');
     var saved = await auth.supabase.from('question_bank')
-      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', id).maybeSingle();
+      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai').eq('id', id).maybeSingle();
     if (!saved.data) return;
     saved.data.reported = saved.data.source;
     // The database counts the person who added it as its first interview.
@@ -804,6 +815,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         throw new Error((detail && detail.error) || result.error.message);
       }
       f.answer.value = result.data.answer;
+      addForm.dataset.aiAnswer = '1';
       aiNote.hidden = false;
     } catch (error) {
       addError.textContent = error.message || 'Could not generate an answer. Please try again.';
@@ -841,7 +853,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       var auth = await import('./js/auth-client.js');
       var result = await auth.supabase.rpc('submit_question', {
         question: f.question.value, answer: f.answer.value, topic: topic,
-        difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value
+        difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value,
+        answer_is_ai: addForm.dataset.aiAnswer === '1' && !!f.answer.value.trim()
       });
       if (result.error) throw result.error;
       await showSavedQuestion(result.data);
@@ -1043,6 +1056,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var importText    = document.getElementById('import-text');
   var importFirm    = document.getElementById('import-firm');
   var importDetails = document.getElementById('import-details');
+  var importAiAnswers = document.getElementById('import-ai-answers');
   var importRowsEl  = document.getElementById('import-rows');
   var importError   = document.getElementById('import-error');
   var importSubmit  = document.getElementById('import-submit');
@@ -1245,16 +1259,38 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         ' to Same question. Check and click Add again.';
       return;
     }
-    importSubmit.textContent = 'Saving…';
     var auth = await import('./js/auth-client.js');
+    var newRows = todo.filter(function(r) { return r.action === 'new'; });
+    if (importAiAnswers.checked && newRows.length) {
+      var written = 0;
+      importSubmit.textContent = 'Writing answers 0/' + newRows.length + '…';
+      // 3 at a time; a question whose answer fails is still added, just without an answer.
+      var queue = newRows.slice();
+      var worker = async function() {
+        while (queue.length) {
+          var r = queue.shift();
+          if (r.aiAnswer) { written++; continue; }
+          try {
+            var res = await auth.supabase.functions.invoke('suggest-answer', { body: { question: r.question, topic: r.topic.trim(), type: r.type } });
+            if (!res.error && res.data && res.data.answer) r.aiAnswer = res.data.answer;
+          } catch (e) { /* add without an answer */ }
+          written++;
+          importSubmit.textContent = 'Writing answers ' + written + '/' + newRows.length + '…';
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+    }
+    importSubmit.textContent = 'Saving…';
     var added = 0, tagged = 0, failed = 0;
     for (var i = 0; i < todo.length; i++) {
       var row = todo[i];
       try {
         if (row.action === 'new') {
           var result = await auth.supabase.rpc('submit_question', {
-            question: row.question, answer: '', topic: row.topic.trim(), difficulty: row.difficulty,
-            type: row.type, firm: firm, details: details
+            question: row.question, answer: importAiAnswers.checked && row.aiAnswer ? row.aiAnswer : '',
+            topic: row.topic.trim(), difficulty: row.difficulty,
+            type: row.type, firm: firm, details: details,
+            answer_is_ai: !!(importAiAnswers.checked && row.aiAnswer)
           });
           if (result.error) throw result.error;
           await showSavedQuestion(result.data);
