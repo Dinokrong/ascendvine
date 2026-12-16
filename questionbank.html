@@ -21,8 +21,11 @@
     .card-ai-note, .gc-ai-note { margin: .6rem 0 0; padding: .45rem .7rem; border-radius: 8px; background: var(--orange-tint); color: var(--orange-deeper); font-size: .8rem; line-height: 1.45; }
     .card-ai-note[hidden] { display: none; }
     .card-ai-note button { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
-    .import-ai-answers { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; margin: .2rem 0 .8rem; font-size: .88rem; font-weight: 600; cursor: pointer; }
-    .import-ai-answers small { font-weight: 400; color: var(--text-muted); }
+    .import-answer { display: grid; gap: .35rem; margin-top: .5rem; }
+    .import-answer[hidden] { display: none; }
+    .import-answer textarea { min-height: 54px; }
+    .auto-ai { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--orange-deeper); cursor: pointer; }
+    .auto-ai input { width: auto; margin: 0; }
     .gc-report { align-self: flex-start; margin: .2rem 0 0; font-size: .74rem; }
     .report-dialog { width: min(480px, calc(100vw - 2rem)); margin: auto; inset: 0; padding: 0; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .18); }
     .report-dialog::backdrop { background: rgba(9, 9, 11, .35); }
@@ -415,7 +418,6 @@ Technical
         </div>
         <datalist id="import-firm-list"></datalist>
         <datalist id="import-topic-list"></datalist>
-        <label class="import-ai-answers"><input type="checkbox" id="import-ai-answers"> &#10024; Write answers with AI for new questions <small>(tagged &ldquo;AI-generated&rdquo; so members know to double-check)</small></label>
         <div class="import-rows" id="import-rows"></div>
       </section>
 
@@ -445,7 +447,8 @@ Technical
             <label for="add-answer">Answer (optional)</label>
             <button type="button" class="ai-answer-btn" id="ai-answer-btn">&#10024; AI generate</button>
           </div>
-          <textarea class="add-answer" id="add-answer" name="answer" maxlength="8000" placeholder="Leave blank, or click AI generate if you don't have a good answer."></textarea>
+          <textarea class="add-answer" id="add-answer" name="answer" maxlength="8000" placeholder="Write your answer, or leave blank and AI will write one."></textarea>
+          <label class="auto-ai"><input type="checkbox" name="autoAi" checked> &#10024; If I leave this blank, write an AI answer for me</label>
           <span class="ai-note" id="ai-note" hidden>AI draft. Check it and edit anything that's off before adding.</span>
         </div>
         <label class="report-details-label">Type
@@ -481,7 +484,7 @@ Technical
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
