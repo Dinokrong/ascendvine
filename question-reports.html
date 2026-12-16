@@ -42,6 +42,11 @@
     .qr-new { border-radius: 999px; padding: .1rem .55rem; background: var(--orange); color: #fff; font-weight: 600; }
     .qr-by { margin: 0; color: var(--text-muted); font-size: .84rem; }
     .qr-by b { color: var(--text); font-weight: 500; }
+    .dup-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+    .dup-side { display: grid; gap: .4rem; align-content: start; padding: .8rem .9rem; border-radius: 12px; background: #fafafa; }
+    .dup-side .qr-question { font-size: .93rem; }
+    .dup-score { border-radius: 999px; padding: .1rem .55rem; background: var(--orange-tint); color: var(--orange-deeper); font-weight: 600; }
+    @media (max-width: 640px) { .dup-pair { grid-template-columns: 1fr; } }
     .qr-empty { padding: 3rem 1rem; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--text-muted); }
   </style>
 </head>
@@ -68,6 +73,9 @@
     <section class="import-panel" id="import-panel" hidden></section>
     <p class="qr-summary" id="qr-summary"></p>
     <section class="qr-list" id="qr-list"></section>
+    <h2 class="qr-heading">Possible duplicates</h2>
+    <p class="qr-summary" id="dup-summary">Checking member-added questions against the bank…</p>
+    <section class="qr-list" id="dup-list"></section>
     <h2 class="qr-heading">Member-added questions</h2>
     <p class="qr-summary" id="sub-summary"></p>
     <section class="qr-list" id="sub-list"></section>
@@ -294,6 +302,104 @@
       }).join('');
     }
 
+    // ---------- Possible duplicates ----------
+    // Each member-added question is compared with the whole bank (same matcher as the
+    // "Already in the Question Bank?" suggestions). Merging keeps one card and moves the
+    // other's firms and interview tags onto it.
+    const dupList = document.getElementById('dup-list');
+    const dupSummary = document.getElementById('dup-summary');
+    let dupPairs = [];
+
+    async function loadDuplicates() {
+      const bank = [];
+      for (let from = 0; ; from += 1000) {
+        const page = await supabase.from('question_bank')
+          .select('id, question, topic, firms, source, is_contributed, created_at')
+          .eq('active', true).order('id').range(from, from + 999);
+        if (page.error) throw page.error;
+        bank.push(...page.data);
+        if (page.data.length < 1000) break;
+      }
+      const seen = await supabase.from('question_sightings').select('question_id');
+      const interviews = {};
+      (seen.data || []).forEach(row => { interviews[row.question_id] = (interviews[row.question_id] || 0) + 1; });
+      const dismissed = await supabase.from('question_duplicate_dismissals').select('question_a, question_b');
+      const skip = new Set((dismissed.data || []).map(row => row.question_a + '-' + row.question_b));
+
+      const { buildIndex } = await import('./js/similar.js');
+      const find = buildIndex(bank);
+      const pairs = new Map();
+      bank.filter(q => q.is_contributed).forEach(q => {
+        find(q.question, 4, 0.55).forEach(match => {
+          const other = match.question;
+          if (other.id === q.id) return;
+          const key = Math.min(q.id, other.id) + '-' + Math.max(q.id, other.id);
+          if (skip.has(key) || (pairs.has(key) && pairs.get(key).score >= match.score)) return;
+          const [older, newer] = q.id < other.id ? [q, other] : [other, q];
+          pairs.set(key, { key, older, newer, score: match.score });
+        });
+      });
+      dupPairs = [...pairs.values()].sort((a, b) => b.score - a.score).slice(0, 40);
+      dupPairs.forEach(pair => { pair.older.interviews = interviews[pair.older.id] || 0; pair.newer.interviews = interviews[pair.newer.id] || 0; });
+      renderDuplicates();
+    }
+
+    function dupSide(q, label) {
+      const firms = (q.firms || []).filter(f => f && f !== 'Unspecified');
+      return '<div class="dup-side">' +
+        '<div class="qr-meta"><b>' + label + '</b><span class="qr-topic">' + esc(q.topic) + '</span><span>Question #' + q.id + '</span></div>' +
+        '<p class="qr-question">' + esc(q.question) + '</p>' +
+        '<p class="qr-by">' + (q.is_contributed ? 'Added by a member ' + esc(formatDate(q.created_at)) : 'Original bank') +
+          (firms.length ? ' · ' + esc(firms.join(', ')) : '') +
+          (q.interviews ? ' · ' + q.interviews + (q.interviews === 1 ? ' interview' : ' interviews') : '') + '</p></div>';
+    }
+
+    function renderDuplicates() {
+      dupSummary.textContent = dupPairs.length
+        ? dupPairs.length + (dupPairs.length === 1 ? ' pair looks' : ' pairs look') + ' like the same question. Merging keeps one card and moves the other\u2019s firms and interview tags onto it.'
+        : '';
+      if (!dupPairs.length) {
+        dupList.innerHTML = '<div class="qr-empty">No likely duplicates among member-added questions.</div>';
+        return;
+      }
+      dupList.innerHTML = dupPairs.map(pair =>
+        '<article class="qr-card" data-key="' + pair.key + '">' +
+          '<div class="qr-meta"><span class="dup-score">' + Math.round(pair.score * 100) + '% match</span></div>' +
+          '<div class="dup-pair">' + dupSide(pair.older, 'A') + dupSide(pair.newer, 'B') + '</div>' +
+          '<div class="qr-actions">' +
+            '<button type="button" class="qr-button primary" data-dup="keep-a">Keep A, merge B into it</button>' +
+            '<button type="button" class="qr-button" data-dup="keep-b">Keep B, merge A into it</button>' +
+            '<button type="button" class="qr-button danger" data-dup="dismiss">Not duplicates</button>' +
+          '</div>' +
+        '</article>'
+      ).join('');
+    }
+
+    dupList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-dup]');
+      if (!button) return;
+      const pair = dupPairs.find(p => p.key === button.closest('[data-key]').dataset.key);
+      if (!pair) return;
+      const action = button.dataset.dup;
+      const keep = action === 'keep-b' ? pair.newer : pair.older;
+      const drop = action === 'keep-b' ? pair.older : pair.newer;
+      if (action !== 'dismiss' && !confirm('Keep question #' + keep.id + ' and merge #' + drop.id + ' into it? #' + drop.id + ' will be hidden and its firms and interview tags moved over.')) return;
+      button.closest('.qr-actions').querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try {
+        const { error } = action === 'dismiss'
+          ? await supabase.rpc('admin_dismiss_duplicate', { first_question: pair.older.id, second_question: pair.newer.id })
+          : await supabase.rpc('admin_merge_questions', { keep_question: keep.id, remove_question: drop.id });
+        if (error) throw error;
+        // A merged-away question can't appear in other pairs any more.
+        dupPairs = dupPairs.filter(p => p.key !== pair.key && (action === 'dismiss' || (p.older.id !== drop.id && p.newer.id !== drop.id)));
+        renderDuplicates();
+        showMessage(action === 'dismiss' ? 'Marked as not duplicates.' : 'Merged: #' + drop.id + ' now lives on #' + keep.id + '.', 'success');
+      } catch (error) {
+        button.closest('.qr-actions').querySelectorAll('button').forEach(b => { b.disabled = false; });
+        showMessage(error.message || 'Could not do that.', 'error');
+      }
+    });
+
     async function loadSubmissions() {
       const { data, error } = await supabase.rpc('admin_get_submitted_questions');
       if (error) throw error;
@@ -325,11 +431,11 @@
         .select('role').eq('user_id', user.id).eq('role', 'admin').limit(1);
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
-      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions()]);
+      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions(), loadDuplicates().catch(error => { dupSummary.textContent = 'Could not check for duplicates: ' + (error.message || 'error'); })]);
     } catch (error) {
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
   </script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

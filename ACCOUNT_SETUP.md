@@ -70,6 +70,8 @@ only the groups assigned to them; Admins retain an administrative override.
      explains how to open it to all members.
    - Run `supabase/question-sightings.sql` once so members can tag an existing
      question with their interview ("Same question") instead of adding a duplicate.
+   - Run `supabase/question-duplicates.sql` once: counts the person who added a
+     question as one of its interviews, and lets Admins merge duplicates.
 9. Under Authentication, enable email/password accounts.
 10. Require email confirmation.
 11. Set the production Site URL to the deployed AscendVine URL.
