@@ -255,7 +255,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     renderSightings(card);
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
     cardReported.textContent   = card.reported ? 'Source: ' + card.reported : '';
-    cardReported.hidden        = !card.reported;
+    cardReported.hidden        = !card.reported || (card.is_contributed && (card.sightings || []).length > 0);
     cardCounter.textContent    = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
     qbCount.textContent        = filteredCards.length.toLocaleString() + ' questions';
 
@@ -282,8 +282,16 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var rows = card.sightings || [];
     el.hidden = !rows.length;
     if (!rows.length) return;
-    var labels = rows.map(sightingLabel);
-    var shown = labels.slice(0, 4).join(' · ') + (labels.length > 4 ? ' · +' + (labels.length - 4) + ' more' : '');
+    // Same firm + same notes from several members show once: "Houlihan Lokey (First round, SA 2028) · 2 members".
+    var groups = [];
+    var byKey = {};
+    rows.forEach(function(row) {
+      var key = (row.firm || '').toLowerCase() + '|' + (row.details || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (!byKey[key]) { byKey[key] = { label: sightingLabel(row), count: 0 }; groups.push(byKey[key]); }
+      byKey[key].count++;
+    });
+    var labels = groups.map(function(g) { return g.label + (g.count > 1 ? ' \u00b7 ' + g.count + ' members' : ''); });
+    var shown = labels.slice(0, 4).join(' | ') + (labels.length > 4 ? ' | +' + (labels.length - 4) + ' more' : '');
     el.innerHTML = '<b>Asked in ' + rows.length + (rows.length === 1 ? ' member interview' : ' member interviews') + ':</b> ' + escHtml(shown);
   }
 
@@ -586,6 +594,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   addBtn.addEventListener('click', function() {
     addForm.reset();
+    delete addForm.dataset.confirmedNew;
     addError.textContent = '';
     aiNote.hidden = true;
     similarBox.hidden = true;
@@ -713,6 +722,34 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
   });
 
+  // Questions other members added after this page loaded: fetch them right before saving,
+  // so two people reporting the same question at the same time don't create two cards.
+  async function fetchJustAdded() {
+    var auth = await import('./js/auth-client.js');
+    var maxId = QUESTIONS.reduce(function(m, q) { return Math.max(m, q.id || 0); }, 0);
+    var result = await auth.supabase.from('question_bank')
+      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed')
+      .eq('active', true).gt('id', maxId).order('id').limit(200);
+    if (result.error || !result.data.length) return [];
+    result.data.forEach(function(q) {
+      q.reported = q.source;
+      q.sightings = (q.firms && q.firms[0]) || q.source
+        ? [{ question_id: q.id, firm: (q.firms && q.firms[0]) || null, details: q.source || null, created_at: new Date().toISOString() }] : [];
+      QUESTIONS.push(q);
+    });
+    findSimilar = null;
+    syncFilterOptions();
+    return result.data;
+  }
+
+  // Best match among just-added questions (or null).
+  async function justAddedMatch(fresh, text) {
+    if (!fresh.length) return null;
+    var lib = await import('./js/similar.js');
+    var hit = lib.buildIndex(fresh)(text, 1, 0.5)[0];
+    return hit || null;
+  }
+
   // Read a newly added question back (saved spelling of topic and firm) and put it on this page.
   async function showSavedQuestion(id) {
     var auth = await import('./js/auth-client.js');
@@ -720,7 +757,10 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', id).maybeSingle();
     if (!saved.data) return;
     saved.data.reported = saved.data.source;
-    saved.data.sightings = [];
+    // The database counts the person who added it as its first interview.
+    saved.data.sightings = (saved.data.firms && saved.data.firms[0]) || saved.data.source
+      ? [{ question_id: saved.data.id, firm: (saved.data.firms && saved.data.firms[0]) || null, details: saved.data.source || null, created_at: new Date().toISOString() }]
+      : [];
     QUESTIONS.push(saved.data);
     findSimilar = null; // include it in future suggestions
     syncFilterOptions();
@@ -788,6 +828,16 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     if (f.firm.value === NEW_OPTION && !firm) { addError.textContent = 'Type a name for the new firm.'; return; }
     addSubmit.disabled = true;
     try {
+      if (addForm.dataset.confirmedNew !== f.question.value) {
+        var fresh = await fetchJustAdded();
+        var hit = await justAddedMatch(fresh, f.question.value);
+        if (hit) {
+          addForm.dataset.confirmedNew = f.question.value;
+          refreshSimilar();
+          addError.textContent = 'Someone just added a question like this (shown under Question). If it\u2019s the same, click Same question. If not, click Add question again.';
+          return;
+        }
+      }
       var auth = await import('./js/auth-client.js');
       var result = await auth.supabase.rpc('submit_question', {
         question: f.question.value, answer: f.answer.value, topic: topic,
@@ -1076,8 +1126,12 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     // Join follow-ups to the question they follow, like the rest of the bank ("Follow-up 1: …").
     var parents = [];
     var rowOf = {};
+    // Same guard as the server: never join more follow-ups than the notes mention.
+    var notesFollowUps = (importText.value.match(/follow[\s-]*up|followup/gi) || []).length;
+    var claimedFollowUps = (data.questions || []).filter(function(q) { return typeof q.follow_up_of === 'number'; }).length;
+    if (claimedFollowUps > notesFollowUps) (data.questions || []).forEach(function(q) { q.follow_up_of = null; });
     (data.questions || []).forEach(function(q, i) {
-      var parent = q.follow_up_of != null ? rowOf[q.follow_up_of] : undefined;
+      var parent = typeof q.follow_up_of === 'number' && /follow[\s-]*up|followup/i.test(importText.value) ? rowOf[q.follow_up_of] : undefined;
       if (parent) { parent.followUps.push(q.question); rowOf[i] = parent; return; }
       var row = { base: q.question, followUps: [], type: q.type, difficulty: q.difficulty, topic: q.topic, include: true };
       rowOf[i] = row;
@@ -1171,6 +1225,26 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
     importSubmit.disabled = true;
     importBack.disabled = true;
+    importSubmit.textContent = 'Checking…';
+    var fresh = await fetchJustAdded().catch(function() { return []; });
+    var switched = 0;
+    for (var j = 0; j < todo.length; j++) {
+      if (todo[j].action !== 'new') continue;
+      var hit = await justAddedMatch(fresh, todo[j].base || todo[j].question);
+      if (hit) {
+        todo[j].matches = [hit].concat(todo[j].matches.filter(function(m) { return m.question.id !== hit.question.id; })).slice(0, 3);
+        todo[j].action = 'same:0';
+        switched++;
+      }
+    }
+    if (switched) {
+      importBack.disabled = false;
+      renderImportRows();
+      importError.textContent = switched + (switched === 1 ? ' question was' : ' questions were') +
+        ' just added by someone else and look the same as yours, so we switched ' + (switched === 1 ? 'it' : 'them') +
+        ' to Same question. Check and click Add again.';
+      return;
+    }
     importSubmit.textContent = 'Saving…';
     var auth = await import('./js/auth-client.js');
     var added = 0, tagged = 0, failed = 0;

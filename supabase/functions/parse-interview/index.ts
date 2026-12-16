@@ -128,12 +128,15 @@ Deno.serve(async (req) => {
     const s = typeof value === "string" ? value.trim() : "";
     return s ? s.slice(0, max) : null;
   };
+  const mentionsFollowUps = /follow[\s-]*up|followup/i.test(text);
   const raw = Array.isArray(parsed.questions) ? parsed.questions.slice(0, MAX_QUESTIONS) : [];
   const questions = raw
     .map((q: Record<string, unknown>, i: number) => {
       const question = short(q?.question, 4000);
       if (!question || question.length < 5) return null;
-      const parent = Number(q?.follow_up_of);
+      // Only a real number counts (Number(null) is 0, which would make every question a follow-up of the first),
+      // and only if the notes mention follow-ups at all.
+      const parent: number = typeof q?.follow_up_of === "number" && mentionsFollowUps ? Number(q.follow_up_of) : NaN;
       return {
         question,
         type: q?.type === "behavioral" ? "behavioral" : "technical",
@@ -146,9 +149,13 @@ Deno.serve(async (req) => {
   // Re-number follow-ups after dropping empty rows.
   const kept: number[] = [];
   questions.forEach((q, i) => { if (q) kept.push(i); });
+  // If the AI marked more follow-ups than the notes mention, don't trust any of them.
+  const followUpsInNotes = (text.match(/follow[\s-]*up|followup/gi) || []).length;
+  const followUpsClaimed = kept.filter((i) => questions[i]!.follow_up_of !== null).length;
+  const trustFollowUps = followUpsClaimed <= followUpsInNotes;
   const cleanQuestions = kept.map((i) => {
     const q = questions[i]!;
-    const parentIndex = q.follow_up_of === null ? -1 : kept.indexOf(q.follow_up_of);
+    const parentIndex = q.follow_up_of === null || !trustFollowUps ? -1 : kept.indexOf(q.follow_up_of);
     return { ...q, follow_up_of: parentIndex >= 0 ? parentIndex : null };
   });
 
