@@ -435,7 +435,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   // Keyboard shortcuts: ← → to navigate, Space to toggle answer
   document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'SELECT') return; // don't hijack dropdown keyboard nav
-    if (reportDialog.open || addDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
+    if (reportDialog.open || addDialog.open || sameDialog.open || importDialog.open || (e.target.closest && e.target.closest('input, textarea'))) return;
     if (reviewMode) {
       if (e.key === ' ') { e.preventDefault(); if (!cardAnswerSec.classList.contains('visible')) showAnswer(); }
       else if (/^[1-4]$/.test(e.key) && !reviewRatings.hidden) rateCard(Number(e.key));
@@ -638,41 +638,106 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     similarTimer = setTimeout(refreshSimilar, 250);
   });
 
-  similarList.addEventListener('click', async function(e) {
+  // "Same question": confirm the firm and interview notes before tagging.
+  var sameDialog  = document.getElementById('same-dialog');
+  var sameForm    = document.getElementById('same-form');
+  var sameFirm    = document.getElementById('same-firm');
+  var sameNewFirm = document.getElementById('same-new-firm');
+  var sameDetails = document.getElementById('same-details');
+  var sameError   = document.getElementById('same-error');
+  var sameSubmit  = document.getElementById('same-submit');
+  var sameTarget  = null;
+
+  function firmChoices() {
+    return optionValues(filterFirm).filter(function(v) { return v !== 'Unspecified'; });
+  }
+
+  // Tag an existing question with an interview, then update this page without reloading.
+  async function tagExisting(q, firm, details) {
+    var auth = await import('./js/auth-client.js');
+    var result = await auth.supabase.rpc('add_question_sighting', { target_question: q.id, firm: firm, details: details });
+    if (result.error) throw result.error;
+    var saved = await auth.supabase.from('question_bank').select('firms').eq('id', q.id).maybeSingle();
+    if (saved.data) q.firms = saved.data.firms;
+    var savedFirm = firm ? ((q.firms || []).find(function(x) { return x.toLowerCase() === firm.toLowerCase(); }) || firm) : null;
+    q.sightings = (q.sightings || []).concat([{ question_id: q.id, firm: savedFirm, details: details || null, created_at: new Date().toISOString() }]);
+    syncFilterOptions();
+    if (!reviewMode && viewMode === 'single' && filteredCards[currentIndex] === q) renderSightings(q);
+    if (!reviewMode && viewMode === 'grid') renderGrid();
+  }
+
+  similarList.addEventListener('click', function(e) {
     var btn = e.target.closest('[data-similar]');
     if (!btn) return;
     var match = similarShown[Number(btn.dataset.similar)];
     if (!match) return;
+    sameTarget = match.question;
+    document.getElementById('same-question').textContent = sameTarget.question;
+    // Start from what they already typed in the Add form.
     var f = addForm.elements;
-    var firm = f.firm.value === NEW_OPTION ? f.newFirm.value.trim() : f.firm.value;
-    var details = f.details.value.trim();
-    if (f.firm.value === NEW_OPTION && !firm) { addError.textContent = 'Type a name for the new firm.'; f.newFirm.focus(); return; }
-    if (!firm && !details) {
-      addError.textContent = 'Pick the firm under "Reported at" or add interview details, then click Same question again.';
-      f.firm.focus();
-      return;
-    }
-    btn.disabled = true;
-    addError.textContent = '';
+    fillSelect(sameFirm, { label: 'Choose a firm…', value: '' }, firmChoices(), '+ Add a new firm…');
+    sameNewFirm.value = '';
+    if (f.firm.value === NEW_OPTION) { sameFirm.value = NEW_OPTION; sameNewFirm.value = f.newFirm.value.trim(); }
+    else sameFirm.value = f.firm.value;
+    sameNewFirm.hidden = sameFirm.value !== NEW_OPTION;
+    sameDetails.value = f.details.value.trim();
+    sameError.textContent = '';
+    sameSubmit.disabled = false;
+    sameDialog.showModal();
+    (sameFirm.value ? sameDetails : sameFirm).focus();
+  });
+
+  sameFirm.addEventListener('change', function() {
+    sameNewFirm.hidden = sameFirm.value !== NEW_OPTION;
+    if (!sameNewFirm.hidden) sameNewFirm.focus();
+  });
+  sameForm.addEventListener('input', function() { sameError.textContent = ''; });
+  document.getElementById('same-back').addEventListener('click', function() { sameDialog.close(); });
+
+  sameForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (!sameTarget) return;
+    var firm = sameFirm.value === NEW_OPTION ? sameNewFirm.value.trim() : sameFirm.value;
+    var details = sameDetails.value.trim();
+    if (sameFirm.value === NEW_OPTION && !firm) { sameError.textContent = 'Type the new firm name.'; sameNewFirm.focus(); return; }
+    if (!firm && !details) { sameError.textContent = 'Choose the firm or add notes on the interview.'; sameFirm.focus(); return; }
+    sameSubmit.disabled = true;
     try {
-      var auth = await import('./js/auth-client.js');
-      var result = await auth.supabase.rpc('add_question_sighting', { target_question: match.question.id, firm: firm, details: details });
-      if (result.error) throw result.error;
-      // Update this page without reloading: the card's interview line and its firms.
-      var q = match.question;
-      var saved = await auth.supabase.from('question_bank').select('firms').eq('id', q.id).maybeSingle();
-      if (saved.data) q.firms = saved.data.firms;
-      q.sightings = (q.sightings || []).concat([{ question_id: q.id, firm: firm ? (q.firms || []).find(function(x) { return x.toLowerCase() === firm.toLowerCase(); }) || firm : null, details: details || null, created_at: new Date().toISOString() }]);
-      syncFilterOptions();
-      if (!reviewMode && viewMode === 'single' && filteredCards[currentIndex] === q) renderSightings(q);
-      if (!reviewMode && viewMode === 'grid') renderGrid();
+      await tagExisting(sameTarget, firm, details);
+      sameDialog.close();
       addDialog.close();
       showReportToast('Thanks! Your interview was added to the existing question.');
     } catch (error) {
-      btn.disabled = false;
-      addError.textContent = error.message || 'Could not save that. Please try again.';
+      sameSubmit.disabled = false;
+      sameError.textContent = error.message || 'Could not save that. Please try again.';
     }
   });
+
+  // Read a newly added question back (saved spelling of topic and firm) and put it on this page.
+  async function showSavedQuestion(id) {
+    var auth = await import('./js/auth-client.js');
+    var saved = await auth.supabase.from('question_bank')
+      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', id).maybeSingle();
+    if (!saved.data) return;
+    saved.data.reported = saved.data.source;
+    saved.data.sightings = [];
+    QUESTIONS.push(saved.data);
+    findSimilar = null; // include it in future suggestions
+    syncFilterOptions();
+    // Add it to the end of the current deck without reshuffling.
+    if (reviewMode) {
+      reviewPool = QUESTIONS.filter(matchesFilters);
+      updateReviewStats();
+    } else if (matchesFilters(saved.data)) {
+      filteredCards.push(saved.data);
+      if (viewMode === 'grid') { renderGrid(); }
+      else if (filteredCards.length === 1) { currentIndex = 0; renderCard(); }
+      else {
+        qbCount.textContent     = filteredCards.length.toLocaleString() + ' questions';
+        cardCounter.textContent = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
+      }
+    }
+  }
 
   // ---- AI-drafted answer ----
   var aiBtn  = document.getElementById('ai-answer-btn');
@@ -729,29 +794,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value
       });
       if (result.error) throw result.error;
-      // Read it back so the card shows the saved spelling of the topic and firm.
-      var saved = await auth.supabase.from('question_bank')
-        .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', result.data).maybeSingle();
-      if (saved.data) {
-        saved.data.reported = saved.data.source;
-        saved.data.sightings = [];
-        QUESTIONS.push(saved.data);
-        findSimilar = null; // include it in future suggestions
-        syncFilterOptions();
-        // Add it to the end of the current deck without reshuffling.
-        if (reviewMode) {
-          reviewPool = QUESTIONS.filter(matchesFilters);
-          updateReviewStats();
-        } else if (matchesFilters(saved.data)) {
-          filteredCards.push(saved.data);
-          if (viewMode === 'grid') { renderGrid(); }
-          else if (filteredCards.length === 1) { currentIndex = 0; renderCard(); }
-          else {
-            qbCount.textContent     = filteredCards.length.toLocaleString() + ' questions';
-            cardCounter.textContent = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
-          }
-        }
-      }
+      await showSavedQuestion(result.data);
       addDialog.close();
       showReportToast('Question added to the Question Bank.');
     } catch (error) {
@@ -940,6 +983,238 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       reviewRatings.hidden = true;
       applyFilters();
     }
+  });
+
+
+  // ---- Paste an interview (AI reads the notes, member checks every row) ----
+  var importBtn     = document.getElementById('import-btn');
+  var importDialog  = document.getElementById('import-dialog');
+  var importForm    = document.getElementById('import-form');
+  var importText    = document.getElementById('import-text');
+  var importFirm    = document.getElementById('import-firm');
+  var importDetails = document.getElementById('import-details');
+  var importRowsEl  = document.getElementById('import-rows');
+  var importError   = document.getElementById('import-error');
+  var importSubmit  = document.getElementById('import-submit');
+  var importBack    = document.getElementById('import-back');
+  var importSummary = document.getElementById('import-summary');
+  var stepPaste     = document.getElementById('import-step-paste');
+  var stepReview    = document.getElementById('import-step-review');
+  var importRows    = [];
+  var MAX_IMPORT_NEW = 20; // the database allows 20 new questions per person per hour
+
+  importBtn.hidden = !fromDatabase;
+
+  function fillDatalist(id, values) {
+    document.getElementById(id).innerHTML = values.map(function(v) { return '<option value="' + escHtml(v) + '">'; }).join('');
+  }
+
+  function showImportStep(step) {
+    stepPaste.hidden  = step !== 'paste';
+    stepReview.hidden = step !== 'review';
+    importBack.textContent = step === 'paste' ? 'Cancel' : 'Back';
+    importError.textContent = '';
+    updateImportSummary();
+  }
+
+  importBtn.addEventListener('click', function() {
+    importRows = [];
+    importRowsEl.innerHTML = '';
+    importSubmit.disabled = false;
+    showImportStep('paste');
+    importDialog.showModal();
+    importText.focus();
+  });
+
+  importBack.addEventListener('click', function() {
+    if (!stepReview.hidden && !importRows.some(function(r) { return r.done; })) showImportStep('paste');
+    else importDialog.close();
+  });
+
+  async function ensureSimilarIndex() {
+    if (!findSimilar) {
+      var lib = await import('./js/similar.js');
+      findSimilar = lib.buildIndex(QUESTIONS);
+    }
+    return findSimilar;
+  }
+
+  async function readWithAI() {
+    var text = importText.value.trim();
+    if (text.length < 15) { importError.textContent = 'Paste your interview notes first.'; return; }
+    importSubmit.disabled = true;
+    importSubmit.textContent = 'Reading…';
+    importError.textContent = '';
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = await auth.supabase.functions.invoke('parse-interview', {
+        body: { text: text, topics: optionValues(filterTopic), firms: firmChoices() }
+      });
+      if (result.error) {
+        var detail = await (result.error.context && result.error.context.json ? result.error.context.json().catch(function() { return null; }) : null);
+        throw new Error((detail && detail.error) || result.error.message);
+      }
+      await buildImportRows(result.data);
+      showImportStep('review');
+    } catch (error) {
+      importError.textContent = error.message || 'Could not read that. Please try again.';
+    } finally {
+      importSubmit.disabled = false;
+      if (!stepPaste.hidden) importSubmit.innerHTML = '&#10024; Read with AI';
+    }
+  }
+
+  async function buildImportRows(data) {
+    var find = await ensureSimilarIndex();
+    var firms = firmChoices();
+    var firm = (data.firm || '').trim();
+    importFirm.value = firms.find(function(f) { return f.toLowerCase() === firm.toLowerCase(); }) || firm;
+    importDetails.value = data.details || '';
+    fillDatalist('import-firm-list', firms);
+    fillDatalist('import-topic-list', optionValues(filterTopic));
+
+    // Join follow-ups to the question they follow, like the rest of the bank ("Follow-up 1: …").
+    var parents = [];
+    var rowOf = {};
+    (data.questions || []).forEach(function(q, i) {
+      var parent = q.follow_up_of != null ? rowOf[q.follow_up_of] : undefined;
+      if (parent) { parent.followUps.push(q.question); rowOf[i] = parent; return; }
+      var row = { base: q.question, followUps: [], type: q.type, difficulty: q.difficulty, topic: q.topic, include: true };
+      rowOf[i] = row;
+      parents.push(row);
+    });
+    importRows = parents.map(function(row) {
+      row.question = row.base + row.followUps.map(function(f, k) { return '\nFollow-up ' + (k + 1) + ': ' + f; }).join('');
+      row.matches = find(row.base, 3, 0.3);
+      row.action = row.matches.length && row.matches[0].score >= 0.5 ? 'same:0' : 'new';
+      return row;
+    });
+    renderImportRows();
+  }
+
+  function renderImportRows() {
+    importRowsEl.innerHTML = importRows.map(function(row, i) {
+      var typeOpts = [['technical', 'Technical'], ['behavioral', 'Behavioral']].map(function(o) {
+        return '<option value="' + o[0] + '"' + (row.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+      var diffOpts = ['Basic', 'Advanced'].map(function(o) {
+        return '<option' + (row.difficulty === o ? ' selected' : '') + '>' + o + '</option>'; }).join('');
+      var match = row.matches.length ? '<div class="import-match"><div class="import-match-title">Already in the Question Bank? <small>Picking one tags that card with your interview instead of adding a copy.</small></div>' +
+        '<label><input type="radio" name="act-' + i + '" value="new"' + (row.action === 'new' ? ' checked' : '') + '><span>No, add it as a new question</span></label>' +
+        row.matches.map(function(m, k) {
+          return '<label><input type="radio" name="act-' + i + '" value="same:' + k + '"' + (row.action === 'same:' + k ? ' checked' : '') + '><span><b>Same question:</b> ' +
+            escHtml(m.question.question.length > 180 ? m.question.question.slice(0, 180) + '…' : m.question.question) +
+            (m.score >= 0.65 ? ' <small>(very similar)</small>' : '') + '</span></label>';
+        }).join('') + '</div>' : '';
+      return '<div class="import-row' + (row.include ? '' : ' off') + (row.done ? ' done' : '') + (row.failed ? ' failed' : '') + '" data-row="' + i + '">' +
+        '<div class="import-row-head"><span>Question ' + (i + 1) + (row.followUps.length ? ' · includes ' + row.followUps.length + ' follow-up' + (row.followUps.length > 1 ? 's' : '') : '') + '</span>' +
+          '<span class="import-row-status">' + escHtml(row.status || '') + '</span>' +
+          '<label><input type="checkbox" data-field="include"' + (row.include ? ' checked' : '') + (row.done ? ' disabled' : '') + '> Include</label></div>' +
+        '<textarea data-field="question" maxlength="4000"' + (row.done ? ' disabled' : '') + '>' + escHtml(row.question) + '</textarea>' +
+        '<div class="import-fields">' +
+          '<select data-field="type" aria-label="Type"' + (row.done ? ' disabled' : '') + '>' + typeOpts + '</select>' +
+          '<select data-field="difficulty" aria-label="Difficulty"' + (row.done ? ' disabled' : '') + '>' + diffOpts + '</select>' +
+          '<input class="topic" type="text" data-field="topic" list="import-topic-list" maxlength="60" aria-label="Topic" placeholder="Topic" value="' + escHtml(row.topic || '') + '"' + (row.done ? ' disabled' : '') + '>' +
+        '</div>' + (row.done ? '' : match) +
+      '</div>';
+    }).join('');
+    updateImportSummary();
+  }
+
+  function updateImportSummary() {
+    if (stepReview.hidden) {
+      importSummary.textContent = '';
+      importSubmit.innerHTML = '&#10024; Read with AI';
+      return;
+    }
+    var todo = importRows.filter(function(r) { return r.include && !r.done; });
+    var added = todo.filter(function(r) { return r.action === 'new'; }).length;
+    var tagged = todo.length - added;
+    importSummary.textContent = todo.length ? '' : 'Nothing selected.';
+    importSubmit.textContent = todo.length
+      ? 'Add ' + (added ? added + ' new' : '') + (added && tagged ? ' · ' : '') + (tagged ? 'tag ' + tagged + ' existing' : '')
+      : 'Add';
+    importSubmit.disabled = !todo.length;
+  }
+
+  importRowsEl.addEventListener('input', onImportEdit);
+  importRowsEl.addEventListener('change', onImportEdit);
+  function onImportEdit(e) {
+    var el = e.target;
+    var rowEl = el.closest('[data-row]');
+    if (!rowEl) return;
+    var row = importRows[Number(rowEl.dataset.row)];
+    importError.textContent = '';
+    if (el.type === 'radio') row.action = el.value;
+    else if (el.dataset.field === 'include') { row.include = el.checked; rowEl.classList.toggle('off', !el.checked); }
+    else if (el.dataset.field) row[el.dataset.field] = el.value;
+    updateImportSummary();
+  }
+
+  async function saveImport() {
+    var firm = importFirm.value.trim();
+    var details = importDetails.value.trim();
+    var todo = importRows.filter(function(r) { return r.include && !r.done; });
+    var newCount = todo.filter(function(r) { return r.action === 'new'; }).length;
+    if (todo.some(function(r) { return r.action !== 'new'; }) && !firm && !details) {
+      importError.textContent = 'Add the firm or interview details at the top so the existing questions can be tagged.';
+      importFirm.focus();
+      return;
+    }
+    var bad = todo.find(function(r) { return r.action === 'new' && (r.question.trim().length < 10 || !r.topic.trim()); });
+    if (bad) {
+      importError.textContent = 'Question ' + (importRows.indexOf(bad) + 1) + ' needs the full question and a topic.';
+      return;
+    }
+    if (newCount > MAX_IMPORT_NEW) {
+      importError.textContent = 'You can add up to ' + MAX_IMPORT_NEW + ' new questions at a time. Untick a few and add the rest later.';
+      return;
+    }
+    importSubmit.disabled = true;
+    importBack.disabled = true;
+    importSubmit.textContent = 'Saving…';
+    var auth = await import('./js/auth-client.js');
+    var added = 0, tagged = 0, failed = 0;
+    for (var i = 0; i < todo.length; i++) {
+      var row = todo[i];
+      try {
+        if (row.action === 'new') {
+          var result = await auth.supabase.rpc('submit_question', {
+            question: row.question, answer: '', topic: row.topic.trim(), difficulty: row.difficulty,
+            type: row.type, firm: firm, details: details
+          });
+          if (result.error) throw result.error;
+          await showSavedQuestion(result.data);
+          row.status = '✓ Added';
+          added++;
+        } else {
+          await tagExisting(row.matches[Number(row.action.split(':')[1])].question, firm, details);
+          row.status = '✓ Tagged existing question';
+          tagged++;
+        }
+        row.done = true;
+        row.failed = false;
+      } catch (error) {
+        row.failed = true;
+        row.status = error.message || 'Could not save';
+        failed++;
+      }
+    }
+    importBack.disabled = false;
+    renderImportRows();
+    var summary = (added ? 'Added ' + added + ' new question' + (added === 1 ? '' : 's') : '') +
+      (added && tagged ? ' and t' : (tagged ? 'T' : '')) + (tagged ? 'agged ' + tagged + ' existing one' + (tagged === 1 ? '' : 's') : '') + '.';
+    if (!failed) {
+      importDialog.close();
+      showReportToast('Thanks! ' + summary);
+    } else {
+      importError.textContent = (added || tagged ? summary + ' ' : '') + failed + ' couldn’t be saved (in red). Fix them and click Add again, or close.';
+    }
+  }
+
+  importForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    if (!stepPaste.hidden) readWithAI();
+    else saveImport();
   });
 
   // ---- Initial load ----
