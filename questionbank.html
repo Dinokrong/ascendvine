@@ -78,6 +78,39 @@
     @media (max-width: 560px) { .similar-list li { grid-template-columns: 1fr; } .same-btn { grid-column: 1; grid-row: auto; justify-self: start; } }
     .card-sightings { margin: -.25rem 0 1rem; font-size: .8rem; line-height: 1.45; color: var(--text-muted); }
     .card-sightings b { color: var(--orange-deeper); font-weight: 600; }
+    .same-dialog { width: min(520px, calc(100vw - 2rem)); }
+    .same-dialog select, .same-dialog input[type="text"] { width: 100%; }
+    .same-question { margin: 0; padding: .7rem .85rem; border-radius: 10px; background: #fafafa; font-size: .92rem; line-height: 1.45; }
+    .qb-head-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .qb-add-btn.secondary { border: 1px solid var(--orange-pale); background: var(--orange-tint); color: var(--orange-deeper); }
+    .qb-add-btn.secondary:hover { background: var(--orange-pale); }
+    .import-dialog { width: min(860px, calc(100vw - 2rem)); }
+    .import-dialog section[hidden] { display: none; }
+    .import-dialog section { display: grid; gap: .8rem; }
+    .import-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .45rem; font-size: .86rem; line-height: 1.5; color: #3f3f46; }
+    .import-steps b { color: var(--text); font-weight: 600; }
+    .import-privacy, .import-help { margin: 0; font-size: .8rem; line-height: 1.45; color: var(--text-muted); }
+    .import-help b { color: var(--text); font-weight: 600; }
+    .import-dialog textarea.import-text { min-height: 240px; resize: vertical; padding: .75rem .85rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .88rem; line-height: 1.5; color: var(--text); }
+    .import-rows { display: grid; gap: .75rem; }
+    .import-row { display: grid; gap: .6rem; padding: .85rem .9rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+    .import-row.off { opacity: .5; }
+    .import-row.done { border-color: #86efac; background: #f0fdf4; }
+    .import-row.failed { border-color: #fca5a5; }
+    .import-row-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .78rem; color: var(--text-muted); }
+    .import-row-head label { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+    .import-row-status { font-weight: 600; }
+    .import-row.done .import-row-status { color: #15803d; }
+    .import-row.failed .import-row-status { color: #b42318; }
+    .import-dialog .import-row textarea { min-height: 64px; resize: vertical; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; line-height: 1.45; color: var(--text); }
+    .import-fields { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: .5rem; }
+    .import-fields select, .import-fields input { width: 100%; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: inherit; font-size: .84rem; color: var(--text); }
+    .import-match { display: grid; gap: .35rem; padding: .6rem .7rem; border-radius: 10px; background: var(--orange-tint); font-size: .82rem; }
+    .import-match-title { font-weight: 600; color: var(--orange-deeper); }
+    .import-match label { display: grid; grid-template-columns: auto 1fr; gap: .45rem; align-items: start; line-height: 1.4; cursor: pointer; }
+    .import-match small { color: var(--text-muted); font-weight: 400; }
+    .import-summary { margin-right: auto; font-size: .8rem; color: var(--text-muted); align-self: center; }
+    @media (max-width: 560px) { .import-fields { grid-template-columns: 1fr 1fr; } .import-fields .topic { grid-column: 1 / -1; } }
     .add-dialog { width: min(600px, calc(100vw - 2rem)); }
     .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
     .add-grid .wide { grid-column: 1 / -1; }
@@ -115,7 +148,10 @@
       <span class="page-eyebrow" id="qb-count"></span>
       <h1>Question <em>Bank</em></h1>
     </div>
-    <button type="button" class="qb-add-btn" id="add-question-btn" hidden>+ Add question</button>
+    <div class="qb-head-actions">
+      <button type="button" class="qb-add-btn secondary" id="import-btn" hidden>&#10024; Paste an interview</button>
+      <button type="button" class="qb-add-btn" id="add-question-btn" hidden>+ Add question</button>
+    </div>
   </header>
 
   <!-- Filter Bar -->
@@ -317,6 +353,74 @@
       </div>
     </form>
   </dialog>
+  <dialog class="report-dialog add-dialog same-dialog" id="same-dialog" aria-labelledby="same-title">
+    <form id="same-form" novalidate>
+      <h2 id="same-title">Add your interview to this question</h2>
+      <p class="same-question" id="same-question"></p>
+      <p class="import-help">Pick where you were asked it and add a few notes on the interview. Your notes show on the card for everyone (your name doesn't).</p>
+      <div class="add-grid">
+        <label class="report-details-label wide">Firm
+          <select id="same-firm"></select>
+          <input class="new-name" type="text" id="same-new-firm" maxlength="60" placeholder="New firm name" hidden>
+        </label>
+        <label class="report-details-label wide">Interview notes
+          <input type="text" id="same-details" maxlength="300" placeholder="e.g. SA 2028, First round, New York, M&amp;A group">
+        </label>
+      </div>
+      <p class="report-error" id="same-error" role="alert"></p>
+      <div class="report-actions">
+        <button type="button" class="report-cancel" id="same-back">Back</button>
+        <button type="submit" class="report-submit" id="same-submit">Add my interview</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="report-dialog add-dialog import-dialog" id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form" novalidate>
+      <section id="import-step-paste">
+        <h2 id="import-title">&#10024; Paste an interview</h2>
+        <ol class="import-steps">
+          <li><b>Paste your notes below.</b> Start with one line about the interview: firm, office, group, round, and class (for example <i>NY HL M&amp;A Group First-Round (SA 2028)</i>). Then list the questions, one per line. Numbers, "Follow-up:" and headers like "Behavioral" or "Technical" are fine.</li>
+          <li><b>Click Read with AI.</b> It splits out each question, sorts it into Technical or Behavioral with a topic and difficulty, joins follow-ups to their question, and checks whether each one is already in the Question Bank.</li>
+          <li><b>Check every row and fix anything that's off.</b> Nothing is saved until you click <b>Add</b>. Questions already in the bank get tagged with your interview instead of being added twice.</li>
+        </ol>
+        <p class="import-privacy">Leave out interviewers' names and anything private. The text is sent to our AI provider to be read.</p>
+        <textarea class="import-text" id="import-text" maxlength="12000" placeholder="NY HL M&amp;A Group First-Round (SA 2028)
+
+Behavioral
+1. Tell me about yourself and walk me through your resume.
+2. Why HL over the other banks you're talking with?
+
+Technical
+3. How would you value a private company?
+4. Follow-up: Are there any other ways you would value it?"></textarea>
+      </section>
+
+      <section id="import-step-review" hidden>
+        <h2>Check before adding</h2>
+        <p class="import-help">Every question is tagged with the firm and interview details below. Edit any row, untick ones you don't want, and choose <b>Same question</b> when it's already in the bank.</p>
+        <div class="add-grid">
+          <label class="report-details-label">Firm
+            <input type="text" id="import-firm" list="import-firm-list" maxlength="60" placeholder="e.g. Houlihan Lokey">
+          </label>
+          <label class="report-details-label">Interview details
+            <input type="text" id="import-details" maxlength="300" placeholder="e.g. New York, M&amp;A, First round, SA 2028">
+          </label>
+        </div>
+        <datalist id="import-firm-list"></datalist>
+        <datalist id="import-topic-list"></datalist>
+        <div class="import-rows" id="import-rows"></div>
+      </section>
+
+      <p class="report-error" id="import-error" role="alert"></p>
+      <div class="report-actions">
+        <span class="import-summary" id="import-summary"></span>
+        <button type="button" class="report-cancel" id="import-back">Cancel</button>
+        <button type="submit" class="report-submit" id="import-submit">&#10024; Read with AI</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="report-dialog add-dialog" id="add-dialog" aria-labelledby="add-title">
     <form id="add-form" novalidate>
       <h2 id="add-title">Add a question</h2>
@@ -326,7 +430,7 @@
         </label>
         <div class="similar-box wide" id="similar-box" hidden>
           <div class="similar-title">Already in the Question Bank?</div>
-          <p class="similar-help">If one of these is the same question, fill in the firm and interview details below, then click <b>Same question</b>. We'll tag the existing card with your interview instead of adding a duplicate.</p>
+          <p class="similar-help">If one of these is the same question, click <b>Same question</b>. You'll pick the firm and add notes on your interview, and we'll tag the existing card instead of adding a duplicate.</p>
           <ul class="similar-list" id="similar-list"></ul>
         </div>
         <div class="report-details-label wide">
@@ -370,7 +474,7 @@
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
