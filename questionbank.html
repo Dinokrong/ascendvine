@@ -447,8 +447,7 @@ Technical
             <label for="add-answer">Answer (optional)</label>
             <button type="button" class="ai-answer-btn" id="ai-answer-btn">&#10024; AI generate</button>
           </div>
-          <textarea class="add-answer" id="add-answer" name="answer" maxlength="8000" placeholder="Write your answer, or leave blank and AI will write one."></textarea>
-          <label class="auto-ai"><input type="checkbox" name="autoAi" checked> &#10024; If I leave this blank, write an AI answer for me</label>
+          <textarea class="add-answer" id="add-answer" name="answer" maxlength="8000" placeholder="Leave blank, or click AI generate if you don't have a good answer."></textarea>
           <span class="ai-note" id="ai-note" hidden>AI draft. Check it and edit anything that's off before adding.</span>
         </div>
         <label class="report-details-label">Type
@@ -484,7 +483,7 @@ Technical
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>

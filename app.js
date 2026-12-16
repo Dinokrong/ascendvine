@@ -851,16 +851,6 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         }
       }
       var auth = await import('./js/auth-client.js');
-      if (!f.answer.value.trim() && f.autoAi.checked) {
-        addSubmit.textContent = 'Writing answer…';
-        try {
-          var drafted = await auth.supabase.functions.invoke('suggest-answer', { body: { question: f.question.value, topic: topic, type: f.type.value } });
-          if (!drafted.error && drafted.data && drafted.data.answer) {
-            f.answer.value = drafted.data.answer;
-            addForm.dataset.aiAnswer = '1';
-          }
-        } catch (e) { /* add it without an answer */ }
-      }
       var result = await auth.supabase.rpc('submit_question', {
         question: f.question.value, answer: f.answer.value, topic: topic,
         difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value,
