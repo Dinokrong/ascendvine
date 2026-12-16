@@ -62,6 +62,22 @@
     .rate-btn.again { color: #b42318; } .rate-btn.hard { color: #92400e; } .rate-btn.good { color: #15803d; } .rate-btn.easy { color: #1d4ed8; }
     .rate-btn:hover { border-color: currentColor; }
     .rate-btn:disabled { opacity: .6; cursor: wait; }
+    .similar-box { border: 1px solid var(--orange-pale); border-radius: 12px; padding: .8rem .9rem; background: var(--orange-tint); text-transform: none; letter-spacing: 0; }
+    .similar-box[hidden], .card-sightings[hidden] { display: none; }
+    .similar-title { font-size: .85rem; font-weight: 600; color: var(--orange-deeper); }
+    .similar-help { margin: .25rem 0 .6rem; font-size: .78rem; line-height: 1.45; color: var(--text-muted); font-weight: 400; }
+    .similar-help b { font-weight: 600; color: var(--text); }
+    .similar-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+    .similar-list li { display: grid; grid-template-columns: 1fr auto; gap: .35rem .75rem; align-items: center; padding: .6rem .7rem; border-radius: 10px; background: #fff; }
+    .similar-q { margin: 0; font-size: .86rem; line-height: 1.4; color: var(--text); font-weight: 400; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .similar-meta { grid-column: 1; font-size: .72rem; color: var(--text-muted); font-weight: 400; }
+    .similar-match { color: var(--orange-deeper); font-weight: 600; }
+    .same-btn { grid-column: 2; grid-row: 1 / span 2; border: 1px solid var(--text); border-radius: 999px; padding: .4rem .75rem; background: #fff; color: var(--text); font: inherit; font-size: .78rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+    .same-btn:hover { background: var(--text); color: #fff; }
+    .same-btn:disabled { opacity: .6; cursor: wait; }
+    @media (max-width: 560px) { .similar-list li { grid-template-columns: 1fr; } .same-btn { grid-column: 1; grid-row: auto; justify-self: start; } }
+    .card-sightings { margin: -.25rem 0 1rem; font-size: .8rem; line-height: 1.45; color: var(--text-muted); }
+    .card-sightings b { color: var(--orange-deeper); font-weight: 600; }
     .add-dialog { width: min(600px, calc(100vw - 2rem)); }
     .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
     .add-grid .wide { grid-column: 1 / -1; }
@@ -246,6 +262,7 @@
             <span class="qb-new-badge" id="card-new-badge" hidden>New</span>
             <span class="card-label">Question</span>
             <p class="card-question" id="card-question">Loading...</p>
+            <p class="card-sightings" id="card-sightings" hidden></p>
             <div class="card-actions">
               <button class="btn-show-answer" id="show-answer-btn">Show Answer</button>
               <button class="btn-hide-answer" id="hide-answer-btn" style="display:none;">Hide Answer</button>
@@ -307,6 +324,11 @@
         <label class="report-details-label wide">Question
           <textarea class="add-question" name="question" maxlength="4000" placeholder="e.g. Walk me through a DCF." required></textarea>
         </label>
+        <div class="similar-box wide" id="similar-box" hidden>
+          <div class="similar-title">Already in the Question Bank?</div>
+          <p class="similar-help">If one of these is the same question, fill in the firm and interview details below, then click <b>Same question</b>. We'll tag the existing card with your interview instead of adding a duplicate.</p>
+          <ul class="similar-list" id="similar-list"></ul>
+        </div>
         <div class="report-details-label wide">
           <div class="answer-head">
             <label for="add-answer">Answer (optional)</label>
@@ -348,7 +370,7 @@
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
