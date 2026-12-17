@@ -74,6 +74,9 @@ only the groups assigned to them; Admins retain an administrative override.
      question as one of its interviews, and lets Admins merge duplicates.
    - Run `supabase/question-ai-answers.sql` once: marks answers written by AI
      so the card says "AI-generated answer, report it if wrong".
+   - Run `supabase/question-bookmarks.sql` once: members' bookmarks (Profile → Bookmarks).
+   - Run `supabase/study-guides.sql` once: Study Guide content, readable only by approved members.
+   - Run `supabase/new-semester.sql` once: the "+ New semester" button on Admin → Members & Groups.
 9. Under Authentication, enable email/password accounts.
 10. Require email confirmation.
 11. Set the production Site URL to the deployed AscendVine URL.

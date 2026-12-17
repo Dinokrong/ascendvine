@@ -27,10 +27,13 @@
         <h1>Members &amp; <em>Groups</em></h1>
         <p>Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.</p>
       </div>
-      <label class="admin-semester-picker">
-        Semester
-        <select id="semester-select"></select>
-      </label>
+      <div class="admin-semester-wrap">
+        <label class="admin-semester-picker">
+          Semester
+          <select id="semester-select"></select>
+        </label>
+        <button class="admin-action secondary" type="button" id="new-semester-btn">+ New semester</button>
+      </div>
     </header>
 
     <div class="account-message" id="admin-message" role="status" aria-live="polite"></div>
@@ -61,6 +64,31 @@
       <div id="others-list" class="others-list"></div>
     </section>
   </main>
+
+  <dialog id="semester-dialog" class="member-card" aria-labelledby="semester-dialog-title">
+    <form id="semester-form">
+      <header class="member-card-head">
+        <div>
+          <span class="member-card-eyebrow">Account administration</span>
+          <h2 id="semester-dialog-title">New semester</h2>
+        </div>
+        <button type="button" class="member-card-close" id="semester-close" aria-label="Close">×</button>
+      </header>
+      <div class="member-card-body">
+        <label class="member-card-wide">Name<input id="ns-name" type="text" maxlength="40" placeholder="e.g. Fall 2027" required></label>
+        <label>Starts<input id="ns-start" type="date" required></label>
+        <label>Ends<input id="ns-end" type="date" required></label>
+        <label class="member-card-wide ns-check"><input id="ns-copy" type="checkbox" checked> <span>Copy everyone's roles from <b id="ns-copy-from"></b> <small>(groups start empty; you and the founding Admin are always Admins)</small></span></label>
+        <label class="member-card-wide ns-check"><input id="ns-current" type="checkbox"> <span>Make it the current semester</span></label>
+        <p class="ns-error member-card-wide" id="ns-error" role="alert"></p>
+      </div>
+      <footer class="member-card-foot ns-foot">
+        <span></span><span></span>
+        <button type="button" class="admin-action secondary" id="semester-cancel">Cancel</button>
+        <button type="submit" class="admin-action" id="semester-create">Create semester</button>
+      </footer>
+    </form>
+  </dialog>
 
   <dialog id="member-card" class="member-card" aria-labelledby="member-card-title">
     <form id="member-form" method="dialog">
@@ -644,6 +672,65 @@
     });
 
     semesterSelect.addEventListener('change', () => refresh().catch(error => showMessage(error.message)));
+
+    // ---------- New semester ----------
+    const semesterDialog = document.getElementById('semester-dialog');
+    const semesterForm = document.getElementById('semester-form');
+    const nsError = document.getElementById('ns-error');
+    function suggestNext() {
+      // Fall 2026 -> Spring 2027 -> Fall 2027 ...
+      const names = Array.from(semesterSelect.options).map(o => o.textContent);
+      let best = null;
+      names.forEach(n => {
+        const m = n.match(/^(Spring|Fall)\s+(\d{4})$/i);
+        if (!m) return;
+        const key = Number(m[2]) * 2 + (/fall/i.test(m[1]) ? 1 : 0);
+        if (!best || key > best) best = key;
+      });
+      if (!best) return { name: '', start: '', end: '' };
+      const next = best + 1, year = Math.floor(next / 2), fall = next % 2 === 1;
+      return fall
+        ? { name: 'Fall ' + year, start: year + '-08-24', end: year + '-12-18' }
+        : { name: 'Spring ' + year, start: year + '-01-13', end: year + '-05-14' };
+    }
+    document.getElementById('new-semester-btn').addEventListener('click', () => {
+      const s = suggestNext();
+      document.getElementById('ns-name').value = s.name;
+      document.getElementById('ns-start').value = s.start;
+      document.getElementById('ns-end').value = s.end;
+      document.getElementById('ns-copy').checked = true;
+      document.getElementById('ns-current').checked = false;
+      document.getElementById('ns-copy-from').textContent = semesterSelect.selectedOptions[0]?.textContent || 'this semester';
+      nsError.textContent = '';
+      semesterDialog.showModal();
+      document.getElementById('ns-name').focus();
+    });
+    ['semester-close', 'semester-cancel'].forEach(id => document.getElementById(id).addEventListener('click', () => semesterDialog.close()));
+    semesterForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.getElementById('semester-create');
+      button.disabled = true;
+      nsError.textContent = '';
+      try {
+        const { data, error } = await supabase.rpc('admin_create_semester', {
+          semester_name: document.getElementById('ns-name').value,
+          start_date: document.getElementById('ns-start').value,
+          end_date: document.getElementById('ns-end').value,
+          copy_roles_from: document.getElementById('ns-copy').checked ? semesterSelect.value : null,
+          make_current: document.getElementById('ns-current').checked
+        });
+        if (error) throw error;
+        await loadSemesters();
+        semesterSelect.value = data;
+        await refresh();
+        semesterDialog.close();
+        showMessage('Created ' + document.getElementById('ns-name').value.trim() + '. Drag members into groups for the new semester.', 'success');
+      } catch (error) {
+        nsError.textContent = error.message || 'Could not create the semester.';
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     try {
       await loadSemesters();

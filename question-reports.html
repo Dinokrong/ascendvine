@@ -103,7 +103,6 @@
     const importPanel = document.getElementById('import-panel');
     const list = document.getElementById('qr-list');
     const summary = document.getElementById('qr-summary');
-    const IMPORT_CHUNK = 500;
     const REASONS = {
       wrong_answer: 'Answer is wrong or incomplete',
       unclear: 'Question is unclear',
@@ -129,44 +128,12 @@
       return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     }
 
-    // ---------- One-time import of questions.json ----------
+    // ---------- Question count ----------
     async function renderImportPanel() {
-      const [countResult, file] = await Promise.all([
-        supabase.from('question_bank').select('id', { count: 'exact', head: true }),
-        fetch('questions.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : [])
-      ]);
+      const countResult = await supabase.from('question_bank').select('id', { count: 'exact', head: true }).eq('active', true);
       if (countResult.error) throw countResult.error;
-      const inDatabase = countResult.count || 0;
-      const missing = file.length - inDatabase;
-
       importPanel.hidden = false;
-      importPanel.classList.toggle('needed', missing > 0);
-      if (missing > 0) {
-        importPanel.innerHTML =
-          '<p><strong>' + (inDatabase ? missing.toLocaleString() + ' questions are not in the database yet.' : 'The Question Bank is not in the database yet.') + '</strong><br>' +
-          'Members still see the built-in list. Import the ' + file.length.toLocaleString() + ' questions so reports and edits work.</p>' +
-          '<button type="button" class="qr-button primary" id="import-button">Import questions</button>';
-        document.getElementById('import-button').addEventListener('click', event => importQuestions(file, event.target));
-      } else {
-        importPanel.innerHTML = '<p><strong>' + inDatabase.toLocaleString() + ' questions</strong> are in the database. Edits you save here are what members see.</p>';
-      }
-    }
-
-    async function importQuestions(file, button) {
-      button.disabled = true;
-      let added = 0;
-      try {
-        for (let start = 0; start < file.length; start += IMPORT_CHUNK) {
-          button.textContent = 'Importing… ' + Math.min(start + IMPORT_CHUNK, file.length).toLocaleString() + ' / ' + file.length.toLocaleString();
-          const { data, error } = await supabase.rpc('admin_import_questions', { rows: file.slice(start, start + IMPORT_CHUNK) });
-          if (error) throw error;
-          added += data;
-        }
-        showMessage('Imported ' + added.toLocaleString() + ' questions. The Question Bank now loads from the database.', 'success');
-      } catch (error) {
-        showMessage((error.message || 'Import failed.') + ' Imported ' + added.toLocaleString() + ' so far; click Import again to continue.', 'error');
-      }
-      await renderImportPanel();
+      importPanel.innerHTML = '<p><strong>' + (countResult.count || 0).toLocaleString() + ' questions</strong> are in the database. Edits you save here are what members see.</p>';
     }
 
     // ---------- Reports ----------
@@ -466,6 +433,6 @@
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
   </script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
