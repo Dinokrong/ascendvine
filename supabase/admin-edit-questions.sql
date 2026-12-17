@@ -100,3 +100,17 @@ grant execute on function public.admin_edit_question(integer, text, text, text, 
 grant execute on function public.admin_update_sighting(bigint, text, text) to authenticated;
 grant execute on function public.admin_delete_sighting(bigint) to authenticated;
 grant execute on function public.admin_add_sighting(integer, text, text) to authenticated;
+
+-- Admin page reads interview tags (with who added them) through this, since members can't see reported_by.
+create or replace function public.admin_get_sightings(target_questions integer[])
+returns table(id bigint, question_id integer, firm text, details text, created_at timestamptz, reporter_name text)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.question_id, s.firm, s.details, s.created_at,
+    coalesce(nullif(trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), p.email)
+  from public.question_sightings s
+  left join public.profiles p on p.id = s.reported_by
+  where s.question_id = any(target_questions) and public.is_any_admin()
+  order by s.created_at;
+$$;
+revoke all on function public.admin_get_sightings(integer[]) from public, anon;
+grant execute on function public.admin_get_sightings(integer[]) to authenticated;

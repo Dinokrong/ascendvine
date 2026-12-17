@@ -413,10 +413,9 @@
 
     // ---------- Editing member-added questions ----------
     let tagsByQuestion = {};
-    const peopleById = {};
 
     function tagRow(tag) {
-      const who = tag.reported_by ? (peopleById[tag.reported_by] || 'a member') : 'a member';
+      const who = tag.reporter_name || 'a member';
       return '<div class="qr-tag" data-tag="' + (tag.id || '') + '">' +
         '<input type="text" name="firm" maxlength="60" list="qr-firm-list" placeholder="Firm" value="' + esc(tag.firm || '') + '" aria-label="Firm">' +
         '<input type="text" name="details" maxlength="300" placeholder="What they wrote, e.g. 2028 SA, Superday, St. Petersburg" value="' + esc(tag.details || '') + '" aria-label="Interview details">' +
@@ -447,15 +446,9 @@
     async function loadTags(ids) {
       tagsByQuestion = {};
       if (!ids.length) return;
-      const { data, error } = await supabase.from('question_sightings')
-        .select('id, question_id, firm, details, reported_by, created_at').in('question_id', ids).order('created_at');
+      const { data, error } = await supabase.rpc('admin_get_sightings', { target_questions: ids });
       if (error) throw error;
-      data.forEach(tag => { (tagsByQuestion[tag.question_id] = tagsByQuestion[tag.question_id] || []).push(tag); });
-      const people = [...new Set(data.map(tag => tag.reported_by).filter(id => id && !peopleById[id]))];
-      if (people.length) {
-        const result = await supabase.from('profiles').select('id, first_name, last_name, email').in('id', people);
-        (result.data || []).forEach(p => { peopleById[p.id] = ((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.email; });
-      }
+      (data || []).forEach(tag => { (tagsByQuestion[tag.question_id] = tagsByQuestion[tag.question_id] || []).push(tag); });
     }
 
     async function loadTopicsAndFirms() {
