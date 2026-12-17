@@ -281,9 +281,15 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   function renderSightings(card) {
     var el = document.getElementById('card-sightings');
+    var html = sightingsHtml(card);
+    el.hidden = !html;
+    el.innerHTML = html;
+  }
+
+  // "Asked in 2 member interviews: Raymond James (SA 2028) | Houlihan Lokey (…) · 2 members" (card and grid view).
+  function sightingsHtml(card) {
     var rows = card.sightings || [];
-    el.hidden = !rows.length;
-    if (!rows.length) return;
+    if (!rows.length) return '';
     // Same firm + same notes from several members show once: "Houlihan Lokey (First round, SA 2028) · 2 members".
     var groups = [];
     var byKey = {};
@@ -294,7 +300,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     });
     var labels = groups.map(function(g) { return g.label + (g.count > 1 ? ' \u00b7 ' + g.count + ' members' : ''); });
     var shown = labels.slice(0, 4).join(' | ') + (labels.length > 4 ? ' | +' + (labels.length - 4) + ' more' : '');
-    el.innerHTML = '<b>Asked in ' + rows.length + (rows.length === 1 ? ' member interview' : ' member interviews') + ':</b> ' + escHtml(shown);
+    return '<b>Asked in ' + rows.length + (rows.length === 1 ? ' member interview' : ' member interviews') + ':</b> ' + escHtml(shown);
   }
 
   // ---- Grid render ----
@@ -325,6 +331,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             '<div class="card-badges"><span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
             (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by AIG member</span>' : '') + '</div>' +
             '<p class="gc-question">' + escHtml(card.question) + '</p>' +
+            (sightingsHtml(card) ? '<p class="gc-sightings">' + sightingsHtml(card) + '</p>' : '') +
             '<div class="gc-hint">Click to reveal answer</div>' +
           '</div>' +
           '<div class="gc-card-back">' +
@@ -332,7 +339,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             '<p class="gc-answer-label">Answer</p>' +
             '<p class="gc-answer">' + escHtml(card.answer || 'No answer provided.') + '</p>' +
             (card.answer_ai && card.answer ? '<p class="gc-ai-note">&#10024; AI-generated answer. If it\u2019s wrong, please report it.</p>' : '') +
-            (card.reported ? '<p class="gc-reported">Source: ' + escHtml(card.reported) + '</p>' : '') +
+            (card.reported && !(card.is_contributed && (card.sightings || []).length) ? '<p class="gc-reported">Source: ' + escHtml(card.reported) + '</p>' : '') +
+            (sightingsHtml(card) ? '<p class="gc-sightings">' + sightingsHtml(card) + '</p>' : '') +
             (fromDatabase ? '<button type="button" class="gc-report" data-report="' + card.id + '">Report question</button>' : '') +
           '</div>' +
         '</div>';
@@ -577,6 +585,181 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     addMissingOptions(filterFirm, [].concat.apply([], QUESTIONS.map(function(q) { return q.firms || []; })));
   }
 
+
+  // ---- Type-to-search firm picker ----
+  // Turns a long <select> into a search box with a themed list. The <select> stays (hidden) and
+  // keeps the value, so the rest of the page reads and sets it as before.
+  function makeSearchSelect(select, opts) {
+    opts = opts || {};
+    var proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    var wrap = document.createElement('div');
+    wrap.className = 'ss' + (opts.compact ? ' ss-compact' : '');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'ss-input';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-autocomplete', 'list');
+    if (select.id) { input.id = select.id + '-search'; var lab = document.querySelector('label[for="' + select.id + '"]'); if (lab) lab.htmlFor = input.id; }
+    var clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'ss-clear';
+    clear.setAttribute('aria-label', 'Clear');
+    clear.innerHTML = '&times;';
+    var list = document.createElement('ul');
+    list.className = 'ss-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    wrap.appendChild(input); wrap.appendChild(clear); wrap.appendChild(list);
+    select.insertAdjacentElement('afterend', wrap);
+    select.hidden = true;
+    select.tabIndex = -1;
+
+    var items = [];
+    var active = -1;
+    var emptyValue = opts.emptyValue === undefined ? '' : opts.emptyValue;
+
+    function labelOf(value) {
+      var o = Array.prototype.find.call(select.options, function(o) { return o.value === value; });
+      return o ? o.textContent : '';
+    }
+    function sync() {
+      var v = proto.get.call(select);
+      input.value = v === emptyValue ? '' : labelOf(v);
+      input.placeholder = opts.placeholder || labelOf(emptyValue) || 'Type to search…';
+      wrap.classList.toggle('has-value', v !== emptyValue);
+    }
+    // Anything that sets select.value (Reset, "start from my filters") updates the box too.
+    Object.defineProperty(select, 'value', {
+      configurable: true,
+      get: function() { return proto.get.call(select); },
+      set: function(v) { proto.set.call(select, v); sync(); }
+    });
+    select.focus = function() { input.focus(); };
+
+    // Nicknames people type that initials don't catch.
+    var ALIASES = { bofa: 'bank of america', baml: 'bank of america', boa: 'bank of america', chase: 'j.p. morgan', jp: 'j.p. morgan',
+      pwp: 'perella weinberg', gugg: 'guggenheim', mc: 'moelis', ms: 'morgan stanley', gs: 'goldman sachs', hl: 'houlihan lokey' };
+    function score(label, q) {
+      var l = label.toLowerCase();
+      if (!q) return 1;
+      var alias = ALIASES[q.replace(/[\s.&]/g, '')];
+      if (alias && l.indexOf(alias) === 0) return 3;
+      if (l.indexOf(q) === 0) return 3;
+      if (l.split(/[\s.&\-\/]+/).some(function(w) { return w.indexOf(q) === 0; })) return 2;
+      // initials: "jpm" -> J.P. Morgan, "bofa" -> Bank of America
+      var initials = l.split(/[\s.&\-\/]+/).filter(Boolean).map(function(w) { return w[0]; }).join('');
+      if (initials.indexOf(q.replace(/[\s.]/g, '')) === 0) return 2;
+      return l.indexOf(q) >= 0 ? 1 : 0;
+    }
+    function highlight(label, q) {
+      var i = q ? label.toLowerCase().indexOf(q) : -1;
+      if (i < 0) return escHtml(label);
+      return escHtml(label.slice(0, i)) + '<mark>' + escHtml(label.slice(i, i + q.length)) + '</mark>' + escHtml(label.slice(i + q.length));
+    }
+    function render() {
+      var q = input.value.trim().toLowerCase();
+      if (wrap.classList.contains('has-value') && input.value === labelOf(proto.get.call(select))) q = '';
+      var counts = opts.counts ? opts.counts() : null;
+      var fixed = [], firms = [];
+      Array.prototype.forEach.call(select.options, function(o) {
+        if (o.value === emptyValue || o.value === NEW_OPTION) { fixed.push(o); return; }
+        var s = score(o.textContent, q);
+        if (s) firms.push({ o: o, s: s, n: counts ? (counts[o.value] || 0) : 0 });
+      });
+      firms.sort(function(a, b) { return b.s - a.s || b.n - a.n || a.o.textContent.localeCompare(b.o.textContent); });
+      var shown = firms.slice(0, q ? 50 : 200);
+      items = [];
+      var html = '';
+      fixed.filter(function(o) { return o.value === emptyValue && !q; }).forEach(function(o) {
+        items.push(o.value); html += '<li role="option" class="ss-item ss-muted" data-i="' + (items.length - 1) + '">' + escHtml(o.textContent) + '</li>';
+      });
+      shown.forEach(function(f) {
+        items.push(f.o.value);
+        html += '<li role="option" class="ss-item" data-i="' + (items.length - 1) + '"><span>' + highlight(f.o.textContent, q) + '</span>' +
+          (counts && f.n ? '<small>' + f.n + '</small>' : '') + '</li>';
+      });
+      if (!shown.length && q) html += '<li class="ss-empty">No firm matches “' + escHtml(input.value.trim()) + '”</li>';
+      var exact = firms.some(function(f) { return f.o.textContent.toLowerCase() === q; });
+      fixed.filter(function(o) { return o.value === NEW_OPTION; }).forEach(function(o) {
+        items.push(o.value);
+        html += '<li role="option" class="ss-item ss-new" data-i="' + (items.length - 1) + '">' +
+          (q && !exact ? '+ Add \u201c' + escHtml(input.value.trim()) + '\u201d as a new firm' : escHtml(o.textContent)) + '</li>';
+      });
+      list.innerHTML = html;
+      active = q && items.length ? (items[0] === emptyValue && items.length > 1 ? 1 : 0) : -1;
+      paint();
+    }
+    function paint() {
+      Array.prototype.forEach.call(list.querySelectorAll('.ss-item'), function(li) {
+        var on = Number(li.dataset.i) === active;
+        li.classList.toggle('active', on);
+        if (on) li.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    // Placed on the screen (not inside the filter bar) so a scrolling bar can't cut it off.
+    function place() {
+      var r = input.getBoundingClientRect();
+      list.style.position = 'fixed';
+      list.style.top = (r.bottom + 6) + 'px';
+      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(340, window.innerWidth * 0.9) - 8)) + 'px';
+      list.style.minWidth = r.width + 'px';
+      list.style.maxHeight = Math.max(160, Math.min(300, window.innerHeight - r.bottom - 20)) + 'px';
+    }
+    function open() { if (!list.hidden) return; list.hidden = false; input.setAttribute('aria-expanded', 'true'); place(); render(); }
+    window.addEventListener('scroll', function(e) { if (!list.hidden && !list.contains(e.target)) close(); }, true);
+    window.addEventListener('resize', function() { if (!list.hidden) close(); });
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); }
+    function pick(value) {
+      var typed = input.value.trim();
+      proto.set.call(select, value);
+      close();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      if (value === NEW_OPTION) {
+        var other = select.parentNode.querySelector('.new-name') || document.getElementById(select.id.replace('-firm', '-new-firm'));
+        if (other && !other.hidden) {
+          if (typed && !other.value && typed !== labelOf(NEW_OPTION)) other.value = typed;
+          other.focus();
+        }
+      }
+    }
+
+    input.addEventListener('focus', function() { input.select(); open(); });
+    input.addEventListener('click', open);
+    input.addEventListener('input', function() { list.hidden = false; input.setAttribute('aria-expanded', 'true'); place(); render(); });
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); open();
+        if (items.length) active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        paint();
+      } else if (e.key === 'Enter') {
+        if (!list.hidden && active >= 0) { e.preventDefault(); pick(items[active]); }
+      } else if (e.key === 'Escape') {
+        if (!list.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+      } else if (e.key === 'Tab') {
+        close();
+      }
+    });
+    input.addEventListener('blur', function() { setTimeout(function() { if (!wrap.contains(document.activeElement)) close(); }, 120); });
+    list.addEventListener('mousedown', function(e) { e.preventDefault(); });
+    list.addEventListener('click', function(e) {
+      var li = e.target.closest('.ss-item');
+      if (li) pick(items[Number(li.dataset.i)]);
+    });
+    clear.addEventListener('mousedown', function(e) { e.preventDefault(); });
+    clear.addEventListener('click', function() { pick(emptyValue); input.focus(); });
+    sync();
+    return { sync: sync };
+  }
+
+  function firmCounts() {
+    var counts = {};
+    QUESTIONS.forEach(function(q) { (q.firms || []).forEach(function(f) { counts[f] = (counts[f] || 0) + 1; }); });
+    return counts;
+  }
+
   // ---- Add a question ----
   var addBtn    = document.getElementById('add-question-btn');
   var addDialog = document.getElementById('add-dialog');
@@ -594,6 +777,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     if (first) select.add(new Option(first.label, first.value));
     values.forEach(function(v) { select.add(new Option(v, v)); });
     select.add(new Option(newLabel, NEW_OPTION));
+    select.value = select.value; // refresh the search box
   }
 
   function toggleNewName(select) {
@@ -667,6 +851,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var sameError   = document.getElementById('same-error');
   var sameSubmit  = document.getElementById('same-submit');
   var sameTarget  = null;
+  makeSearchSelect(filterFirm, { emptyValue: 'all', placeholder: 'All firms', counts: firmCounts, compact: true });
+  makeSearchSelect(addFirm, { placeholder: 'Type a firm, or leave blank' });
+  makeSearchSelect(sameFirm, { placeholder: 'Type a firm…' });
 
   function firmChoices() {
     return optionValues(filterFirm).filter(function(v) { return v !== 'Unspecified'; });
