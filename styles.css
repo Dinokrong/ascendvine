@@ -1120,3 +1120,19 @@ a { text-decoration: none; }
   /* Sign out stays available on the Profile page. */
   .account-nav .nav-sign-out { display: none; }
 }
+
+/* Study Guide: contents list for long guides */
+.guide-toc { margin: 1.25rem 0 2rem; border: 1px solid var(--border, #e4e4e7); border-radius: 14px; background: #fafafa; }
+.guide-toc summary { padding: .85rem 1.1rem; font-weight: 600; font-size: .92rem; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+.guide-toc summary::after { content: '+'; color: var(--text-muted, #71717a); }
+.guide-toc[open] summary::after { content: '\2013'; }
+.guide-toc ol { margin: 0; padding: 0 1.1rem 1rem 2.4rem; columns: 2 260px; column-gap: 2rem; font-size: .88rem; line-height: 1.5; }
+.guide-toc li { break-inside: avoid; margin-bottom: .3rem; }
+.guide-toc a { color: var(--text, #18181b); text-decoration: none; }
+.guide-toc a:hover { color: var(--orange-deeper, #a3611a); text-decoration: underline; }
+.article-section h2 { scroll-margin-top: 90px; }
+.guide-loading { padding: 3rem 0; color: var(--text-muted, #71717a); }
+.article-section table { width: 100%; border-collapse: collapse; margin: .75rem 0 1rem; font-size: .9rem; }
+.article-section th, .article-section td { border: 1px solid var(--border, #e4e4e7); padding: .5rem .65rem; text-align: left; vertical-align: top; }
+.article-section th { background: #fafafa; font-weight: 600; }
+@media (max-width: 640px) { .article-section table { display: block; overflow-x: auto; } }
