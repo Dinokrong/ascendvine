@@ -148,34 +148,45 @@
 })();
 
 // Questions come from the database only (signed-in, approved members). There is no public copy.
+// The database sends at most 1,000 rows per request, so all batches are requested at the same time.
 function loadQuestionBank() {
   var PAGE = 1000;
+  var COLUMNS = 'id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai';
   return import('./js/auth-client.js')
     .then(async function(auth) {
-      var questions = [];
-      for (var from = 0; ; from += PAGE) {
-        var result = await auth.supabase.from('question_bank')
-          .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai')
-          .eq('active', true)
-          .order('id')
-          .range(from, from + PAGE - 1);
+      function page(from, withCount) {
+        return auth.supabase.from('question_bank')
+          .select(COLUMNS, withCount ? { count: 'exact' } : undefined)
+          .eq('active', true).order('id').range(from, from + PAGE - 1);
+      }
+      // Interviews members attached to existing questions ("Same question"); fetched alongside.
+      var sightingsPromise = auth.supabase.from('question_sightings')
+        .select('question_id, firm, details, created_at').order('created_at').limit(PAGE)
+        .then(function(r) { return r; }, function() { return { error: true }; });
+      var first = await page(0, true);
+      if (first.error) throw first.error;
+      var total = first.count || first.data.length;
+      var rest = [];
+      for (var from = PAGE; from < total; from += PAGE) rest.push(page(from, false));
+      var results = await Promise.all(rest);
+      var questions = first.data;
+      results.forEach(function(result) {
         if (result.error) throw result.error;
         questions = questions.concat(result.data);
-        if (result.data.length < PAGE) break;
-      }
+      });
       if (!questions.length) throw new Error('The question bank database is empty.');
-      questions.forEach(function(q) { q.reported = q.source; q.sightings = []; });
-      // Interviews members attached to existing questions ("Same question").
+      var byId = {};
+      questions.forEach(function(q) { q.reported = q.source; q.sightings = []; byId[q.id] = q; });
       try {
-        var byId = {};
-        questions.forEach(function(q) { byId[q.id] = q; });
-        for (var start = 0; ; start += PAGE) {
-          var seen = await auth.supabase.from('question_sightings')
+        var seen = await sightingsPromise;
+        var rows = seen.error ? [] : seen.data;
+        for (var start = PAGE; rows.length === start; start += PAGE) {
+          var more = await auth.supabase.from('question_sightings')
             .select('question_id, firm, details, created_at').order('created_at').range(start, start + PAGE - 1);
-          if (seen.error) break;
-          seen.data.forEach(function(row) { if (byId[row.question_id]) byId[row.question_id].sightings.push(row); });
-          if (seen.data.length < PAGE) break;
+          if (more.error) break;
+          rows = rows.concat(more.data);
         }
+        rows.forEach(function(row) { if (byId[row.question_id]) byId[row.question_id].sightings.push(row); });
       } catch (ignore) {}
       return { questions: questions, fromDatabase: true };
     });
