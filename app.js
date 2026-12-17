@@ -346,7 +346,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             (card.is_new ? '<span class="qb-new-badge">New</span>' : '') +
             (fromDatabase ? '<button type="button" class="qb-bookmark' + (bookmarks.has(card.id) ? ' on' : '') + '" data-bookmark="' + card.id + '" aria-pressed="' + bookmarks.has(card.id) + '" title="Bookmark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg></button>' : '') +
             '<div class="card-badges"><span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
-            (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by AIG member</span>' : '') + '</div>' +
+            (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by member</span>' : '') + '</div>' +
             '<p class="gc-question">' + escHtml(card.question) + '</p>' +
             '<div class="gc-hint">Click to reveal answer</div>' +
           '</div>' +

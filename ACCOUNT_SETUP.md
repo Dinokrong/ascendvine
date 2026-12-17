@@ -62,7 +62,7 @@ only the groups assigned to them; Admins retain an administrative override.
    - Run `supabase/question-new-badge.sql` once to show a New badge on
      questions added in the last 3 weeks.
    - Run `supabase/question-contributed-tag.sql` once to tag questions
-     members added as "Contributed by AIG member".
+     members added as "Contributed by member".
    - Run `supabase/question-submissions-admin.sql` once so Admins can see who
      added each question on Admin → Question Reports.
    - Run `supabase/question-progress.sql` once for Review mode (Anki-style
