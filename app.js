@@ -28,6 +28,7 @@
       }
 
       document.documentElement.style.visibility = '';
+      import('./js/whats-new.js').then(function(m) { m.maybeShowWhatsNew(); }).catch(function() {});
       var board = new URLSearchParams(window.location.search).get('board') === 'practice' ? 'practice' : 'quiz';
 
       // A nav item that shows its links underneath on hover (or tap on phones).
