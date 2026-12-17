@@ -80,6 +80,16 @@
     .flashcard-card, .gc-card-front { position: relative; }
     .qb-new-badge { position: absolute; top: 1rem; right: 1.1rem; border-radius: 999px; padding: .15rem .6rem; background: var(--orange); color: #fff; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
     .qb-new-badge[hidden] { display: none; }
+    /* Bookmark: top right of each card; the New badge moves left of it */
+    .qb-bookmark { position: absolute; top: .75rem; right: .8rem; display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; z-index: 2; }
+    .qb-bookmark[hidden] { display: none; }
+    .qb-bookmark svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+    .qb-bookmark:hover { background: #f4f4f5; color: var(--text); }
+    .qb-bookmark.on { color: var(--orange-deeper); }
+    .qb-bookmark.on svg { fill: var(--orange); stroke: var(--orange-deeper); }
+    .flashcard-card .qb-new-badge, .gc-card-front .qb-new-badge { right: 3.1rem; }
+    .qb-key-hint { margin: .35rem 0 0; text-align: center; font-size: .68rem; color: var(--text-muted); letter-spacing: .01em; }
+    @media (hover: none) { .qb-key-hint { display: none; } }
     .card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-right: 3.5rem; }
     .qb-contrib-badge { border: 1px solid var(--border); border-radius: 999px; padding: .15rem .6rem; background: #fff; color: var(--text-muted); font-size: .68rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
     .qb-contrib-badge::before { content: '\2605'; margin-right: .3rem; color: var(--orange); }
@@ -335,6 +345,7 @@
               <span class="qb-contrib-badge" id="card-contrib-badge" hidden>Contributed by AIG member</span>
             </div>
             <span class="qb-new-badge" id="card-new-badge" hidden>New</span>
+            <button type="button" class="qb-bookmark" id="card-bookmark" aria-pressed="false" title="Bookmark (B)" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg></button>
             <span class="card-label">Question</span>
             <p class="card-question" id="card-question">Loading...</p>
             <p class="card-sightings" id="card-sightings" hidden></p>
@@ -364,6 +375,7 @@
       </div>
 
       <div class="card-counter" id="card-counter"></div>
+      <p class="qb-key-hint" id="qb-key-hint">Use &larr; &rarr; to move between questions &middot; Space to show the answer &middot; B to bookmark</p>
       <div class="no-results" id="no-results" style="display:none;">
         No questions match the selected filters.
       </div>
@@ -514,7 +526,7 @@ Technical
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>

@@ -143,8 +143,7 @@
     });
 })();
 
-// Questions come from the database. Until an Admin imports them there,
-// the built-in questions.js file is used instead.
+// Questions come from the database only (signed-in, approved members). There is no public copy.
 function loadQuestionBank() {
   var PAGE = 1000;
   return import('./js/auth-client.js')
@@ -175,15 +174,6 @@ function loadQuestionBank() {
         }
       } catch (ignore) {}
       return { questions: questions, fromDatabase: true };
-    })
-    .catch(function() {
-      return new Promise(function(resolve, reject) {
-        var script = document.createElement('script');
-        script.src = 'questions.js';
-        script.onload = function() { resolve({ questions: QUESTIONS, fromDatabase: false }); };
-        script.onerror = reject;
-        document.body.appendChild(script);
-      });
     });
 }
 
@@ -200,6 +190,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var cardAnswerSec  = document.getElementById('card-answer-section');
   var cardTopicBadge = document.getElementById('card-topic-badge');
   var cardNewBadge   = document.getElementById('card-new-badge');
+  var cardBookmark   = document.getElementById('card-bookmark');
+  var bookmarks      = new Set(); // ids of this member's bookmarked questions
   var cardContribBadge = document.getElementById('card-contrib-badge');
   var cardCounter    = document.getElementById('card-counter');
   var showAnswerBtn  = document.getElementById('show-answer-btn');
@@ -251,6 +243,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var card = filteredCards[currentIndex];
     cardTopicBadge.textContent = card.topic || 'General';
     cardNewBadge.hidden        = !card.is_new;
+    paintBookmark(card);
     cardContribBadge.hidden    = !card.is_contributed;
     cardQuestion.textContent   = card.question;
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
@@ -347,6 +340,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         '<div class="gc-card-inner">' +
           '<div class="gc-card-front">' +
             (card.is_new ? '<span class="qb-new-badge">New</span>' : '') +
+            (fromDatabase ? '<button type="button" class="qb-bookmark' + (bookmarks.has(card.id) ? ' on' : '') + '" data-bookmark="' + card.id + '" aria-pressed="' + bookmarks.has(card.id) + '" title="Bookmark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg></button>' : '') +
             '<div class="card-badges"><span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
             (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by AIG member</span>' : '') + '</div>' +
             '<p class="gc-question">' + escHtml(card.question) + '</p>' +
@@ -362,7 +356,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           '</div>' +
         '</div>';
 
-      el.addEventListener('click', function() { el.classList.toggle('flipped'); });
+      el.addEventListener('click', function(e) {
+        var mark = e.target.closest('[data-bookmark]');
+        if (mark) { e.stopPropagation(); toggleBookmark(Number(mark.dataset.bookmark)); return; }
+        el.classList.toggle('flipped');
+      });
       gridContainer.appendChild(el);
     });
   }
@@ -488,8 +486,58 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     } else if (e.key === ' ') {
       e.preventDefault();
       cardAnswerSec.classList.contains('visible') ? hideAnswer() : showAnswer();
+    } else if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey && viewMode === 'single' && filteredCards.length) {
+      toggleBookmark(filteredCards[currentIndex].id);
     }
   });
+
+  // ---- Bookmarks (each member's own saved questions; listed on their Profile) ----
+  function paintBookmark(card) {
+    var on = !!card && bookmarks.has(card.id);
+    cardBookmark.hidden = !fromDatabase || !card;
+    cardBookmark.classList.toggle('on', on);
+    cardBookmark.setAttribute('aria-pressed', String(on));
+    cardBookmark.title = on ? 'Bookmarked. Click or press B to remove' : 'Bookmark (B)';
+  }
+  function paintGridBookmark(id) {
+    var on = bookmarks.has(id);
+    document.querySelectorAll('[data-bookmark="' + id + '"]').forEach(function(b) {
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  async function toggleBookmark(id) {
+    if (!fromDatabase) return;
+    var adding = !bookmarks.has(id);
+    adding ? bookmarks.add(id) : bookmarks.delete(id);
+    var current = filteredCards[currentIndex];
+    if (current && current.id === id) paintBookmark(current);
+    paintGridBookmark(id);
+    showReportToast(adding ? 'Bookmarked. Find it under Profile \u2192 Bookmarks.' : 'Bookmark removed.');
+    try {
+      var auth = await import('./js/auth-client.js');
+      var result = adding
+        ? await auth.supabase.from('question_bookmarks').insert({ question_id: id })
+        : await auth.supabase.from('question_bookmarks').delete().eq('question_id', id);
+      if (result.error && !(adding && result.error.code === '23505')) throw result.error;
+    } catch (error) {
+      adding ? bookmarks.delete(id) : bookmarks.add(id);
+      if (current && current.id === id) paintBookmark(current);
+      paintGridBookmark(id);
+      showReportToast('Could not save the bookmark. Please try again.');
+    }
+  }
+  cardBookmark.addEventListener('click', function() {
+    if (filteredCards.length) toggleBookmark(filteredCards[currentIndex].id);
+  });
+  if (fromDatabase) {
+    import('./js/auth-client.js').then(async function(auth) {
+      var mine = await auth.supabase.from('question_bookmarks').select('question_id').limit(5000);
+      if (mine.error) return;
+      mine.data.forEach(function(row) { bookmarks.add(row.question_id); });
+      if (filteredCards.length && viewMode === 'single') paintBookmark(filteredCards[currentIndex]);
+      bookmarks.forEach(paintGridBookmark);
+    });
+  }
 
   // ---- View mode toggle ----
   viewToggle.addEventListener('change', function() {
@@ -750,6 +798,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       proto.set.call(select, value);
       close();
       select.dispatchEvent(new Event('change', { bubbles: true }));
+      if (opts.compact && value !== NEW_OPTION) input.blur();
       if (value === NEW_OPTION) {
         var other = select.parentNode.querySelector('.new-name') || document.getElementById(select.id.replace('-firm', '-new-firm'));
         if (other && !other.hidden) {
@@ -1573,4 +1622,13 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   // ---- Initial load ----
   syncFilterOptions();
   applyFilters();
+  // Opened from Profile -> Bookmarks: questionbank.html?q=123 starts on that question.
+  (function openLinkedQuestion() {
+    var wanted = Number(new URLSearchParams(location.search).get('q'));
+    if (!wanted || reviewMode) return;
+    var at = filteredCards.findIndex(function(c) { return c.id === wanted; });
+    if (at < 0) return;
+    currentIndex = at;
+    if (viewMode === 'single') renderCard();
+  })();
 }

@@ -76,6 +76,11 @@
   width: min(560px, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--border); border-radius: 18px;
   box-shadow: 0 30px 80px rgba(9, 9, 11, .25); color: var(--text); background: #fff;
 }
+.admin-semester-wrap { display: flex; align-items: flex-end; gap: .6rem; flex-wrap: wrap; }
+.ns-check { display: flex !important; align-items: baseline; gap: .55rem !important; text-transform: none !important; letter-spacing: 0 !important; font-size: .9rem !important; font-weight: 500 !important; color: var(--text) !important; cursor: pointer; }
+.ns-check input { width: auto !important; margin: 0; }
+.ns-check small { display: block; color: var(--text-muted); }
+.ns-error { margin: 0; color: #b91c1c; font-size: .85rem; min-height: 1em; }
 .member-card::backdrop { background: rgba(9, 9, 11, .35); backdrop-filter: blur(2px); }
 .member-card-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 1.4rem 1.5rem 1rem; border-bottom: 1px solid var(--border); }
 .member-card-eyebrow { display: inline-flex; align-items: center; gap: .5rem; color: var(--text-muted); font-size: .8rem; font-weight: 500; }
