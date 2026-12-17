@@ -120,8 +120,9 @@
     .same-dialog select, .same-dialog input[type="text"] { width: 100%; }
     .same-question { margin: 0; padding: .7rem .85rem; border-radius: 10px; background: #fafafa; font-size: .92rem; line-height: 1.45; }
     .qb-head-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-    .qb-add-btn.secondary { border: 1px solid var(--orange-pale); background: var(--orange-tint); color: var(--orange-deeper); }
-    .qb-add-btn.secondary:hover { background: var(--orange-pale); }
+    .qb-add-btn { border: 1px solid var(--text); }
+    .qb-add-btn.secondary { background: #fff; color: var(--text); }
+    .qb-add-btn.secondary:hover { background: #f4f4f5; }
     .import-dialog { width: min(860px, calc(100vw - 2rem)); }
     .import-dialog section[hidden] { display: none; }
     .import-dialog section { display: grid; gap: .8rem; }
@@ -187,7 +188,7 @@
       <h1>Question <em>Bank</em></h1>
     </div>
     <div class="qb-head-actions">
-      <button type="button" class="qb-add-btn secondary" id="import-btn" hidden>&#10024; Paste an interview</button>
+      <button type="button" class="qb-add-btn secondary" id="import-btn" hidden>Paste an interview</button>
       <button type="button" class="qb-add-btn" id="add-question-btn" hidden>+ Add question</button>
     </div>
   </header>
