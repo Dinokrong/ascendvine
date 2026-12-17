@@ -55,6 +55,16 @@
     .dup-side .qr-question { font-size: .93rem; }
     .dup-score { border-radius: 999px; padding: .1rem .55rem; background: var(--orange-tint); color: var(--orange-deeper); font-weight: 600; }
     @media (max-width: 640px) { .dup-pair { grid-template-columns: 1fr; } }
+    .qr-edit .qr-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .6rem; }
+    .qr-edit input, .qr-edit select { padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); background: #fff; }
+    .qr-tags { display: grid; gap: .5rem; margin: 0; padding: .8rem; border: 1px solid var(--border); border-radius: 12px; background: #fafafa; }
+    .qr-tags-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+    .qr-tag { display: grid; grid-template-columns: minmax(130px, 1fr) 2fr auto auto; gap: .45rem; align-items: center; }
+    .qr-tag small { grid-column: 1 / -1; margin-top: -.25rem; color: var(--text-muted); font-size: .74rem; }
+    .qr-tag .qr-button { padding: .45rem .7rem; }
+    .qr-tag .qr-button.danger { margin-left: 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) { .qr-edit .qr-row, .qr-tag { grid-template-columns: 1fr; } }
     .qr-empty { padding: 3rem 1rem; border: 1px dashed var(--border); border-radius: 16px; text-align: center; color: var(--text-muted); }
   </style>
 </head>
@@ -281,7 +291,11 @@
             (item.submitter_name && item.submitter_email ? ' (' + esc(item.submitter_email) + ')' : '') +
             ' · ' + esc(formatDate(item.created_at)) +
             (item.details ? '<br>Interview details: ' + esc(item.details) : '') + '</p>' +
-          (item.active ? '<div class="qr-actions"><button type="button" class="qr-button danger" data-action="remove-sub">Remove question</button></div>' : '') +
+          subEditForm(item) +
+          '<div class="qr-actions qr-main-actions">' +
+            '<button type="button" class="qr-button" data-action="edit-sub">Edit question &amp; interviews</button>' +
+            (item.active ? '<button type="button" class="qr-button danger" data-action="remove-sub">Remove question</button>' : '') +
+          '</div>' +
         '</article>';
       }).join('');
     }
@@ -397,14 +411,137 @@
       fold.addEventListener('toggle', () => localStorage.setItem(key, fold.open ? 'open' : 'closed'));
     });
 
+    // ---------- Editing member-added questions ----------
+    let tagsByQuestion = {};
+    const peopleById = {};
+
+    function tagRow(tag) {
+      const who = tag.reported_by ? (peopleById[tag.reported_by] || 'a member') : 'a member';
+      return '<div class="qr-tag" data-tag="' + (tag.id || '') + '">' +
+        '<input type="text" name="firm" maxlength="60" list="qr-firm-list" placeholder="Firm" value="' + esc(tag.firm || '') + '" aria-label="Firm">' +
+        '<input type="text" name="details" maxlength="300" placeholder="What they wrote, e.g. 2028 SA, Superday, St. Petersburg" value="' + esc(tag.details || '') + '" aria-label="Interview details">' +
+        '<button type="button" class="qr-button" data-tag-action="save">' + (tag.id ? 'Save' : 'Add') + '</button>' +
+        (tag.id ? '<button type="button" class="qr-button danger" data-tag-action="delete">Delete</button>' : '<span></span>') +
+        (tag.id ? '<small>Added by ' + esc(who) + ' · ' + esc(formatDate(tag.created_at)) + '</small>' : '') +
+      '</div>';
+    }
+
+    function subEditForm(item) {
+      const tags = tagsByQuestion[item.question_id] || [];
+      return '<form class="qr-edit sub-edit" hidden>' +
+        '<label>Question<textarea name="question" maxlength="4000" required>' + esc(item.question) + '</textarea></label>' +
+        '<label>Answer<textarea name="answer" class="answer" maxlength="8000">' + esc(item.answer || '') + '</textarea></label>' +
+        '<div class="qr-row">' +
+          '<label>Topic<input type="text" name="topic" maxlength="60" list="qr-topic-list" value="' + esc(item.topic) + '" required></label>' +
+          '<label>Difficulty<select name="difficulty"><option' + (item.difficulty === 'Basic' ? ' selected' : '') + '>Basic</option><option' + (item.difficulty === 'Advanced' ? ' selected' : '') + '>Advanced</option></select></label>' +
+          '<label>Type<select name="type"><option value="technical"' + (item.type !== 'behavioral' ? ' selected' : '') + '>Technical</option><option value="behavioral"' + (item.type === 'behavioral' ? ' selected' : '') + '>Behavioral</option></select></label>' +
+        '</div>' +
+        '<div class="qr-actions"><button type="submit" class="qr-button primary">Save question</button>' +
+          '<button type="button" class="qr-button" data-action="cancel-sub">Close</button></div>' +
+        '<div class="qr-tags"><div class="qr-tags-head"><span>Where it was asked (firm + what they wrote)</span><span>' + tags.length + (tags.length === 1 ? ' interview' : ' interviews') + '</span></div>' +
+          tags.map(tagRow).join('') + tagRow({}) +
+        '</div>' +
+      '</form>';
+    }
+
+    async function loadTags(ids) {
+      tagsByQuestion = {};
+      if (!ids.length) return;
+      const { data, error } = await supabase.from('question_sightings')
+        .select('id, question_id, firm, details, reported_by, created_at').in('question_id', ids).order('created_at');
+      if (error) throw error;
+      data.forEach(tag => { (tagsByQuestion[tag.question_id] = tagsByQuestion[tag.question_id] || []).push(tag); });
+      const people = [...new Set(data.map(tag => tag.reported_by).filter(id => id && !peopleById[id]))];
+      if (people.length) {
+        const result = await supabase.from('profiles').select('id, first_name, last_name, email').in('id', people);
+        (result.data || []).forEach(p => { peopleById[p.id] = ((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.email; });
+      }
+    }
+
+    async function loadTopicsAndFirms() {
+      const pages = await Promise.all([0, 1, 2, 3, 4].map(i => supabase.from('question_bank')
+        .select('topic, firms').eq('active', true).range(i * 1000, i * 1000 + 999)));
+      const topics = new Set(), firms = new Set();
+      pages.forEach(page => (page.data || []).forEach(row => { topics.add(row.topic); (row.firms || []).forEach(f => firms.add(f)); }));
+      const lists = document.getElementById('qr-lists') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qr-lists' }));
+      lists.innerHTML = '<datalist id="qr-topic-list">' + [...topics].sort().map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+        '<datalist id="qr-firm-list">' + [...firms].sort().map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>';
+    }
+
     async function loadSubmissions() {
       const { data, error } = await supabase.rpc('admin_get_submitted_questions');
       if (error) throw error;
       submissions = data || [];
+      await loadTags(submissions.map(item => item.question_id));
       renderSubmissions();
+      if (!document.getElementById('qr-lists')) loadTopicsAndFirms().catch(() => {});
     }
 
+    function toggleSubEdit(card, open) {
+      card.querySelector('.sub-edit').hidden = !open;
+      card.querySelector('.qr-main-actions').hidden = open;
+      card.querySelectorAll(':scope > .qr-question, :scope > .qr-answer, :scope > .qr-by').forEach(el => { el.hidden = open; });
+    }
+
+    async function reloadAndReopen(id) {
+      await loadSubmissions();
+      const card = subList.querySelector('.qr-card[data-id="' + id + '"]');
+      if (card) toggleSubEdit(card, true);
+    }
+
+    subList.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.target;
+      const id = Number(form.closest('.qr-card').dataset.id);
+      const save = form.querySelector('[type="submit"]');
+      save.disabled = true;
+      try {
+        const { error } = await supabase.rpc('admin_edit_question', {
+          target_question: id,
+          question: form.elements.question.value,
+          answer: form.elements.answer.value,
+          topic: form.elements.topic.value,
+          difficulty: form.elements.difficulty.value,
+          type: form.elements.type.value
+        });
+        if (error) throw error;
+        await loadSubmissions();
+        showMessage('Question #' + id + ' saved. Members see the change right away.', 'success');
+      } catch (error) {
+        save.disabled = false;
+        showMessage(error.message || 'Could not save the question.', 'error');
+      }
+    });
+
     subList.addEventListener('click', async event => {
+      const card = event.target.closest('.qr-card');
+      const control = event.target.closest('[data-action="edit-sub"], [data-action="cancel-sub"]');
+      if (control) { toggleSubEdit(card, control.dataset.action === 'edit-sub'); return; }
+      const tagButton = event.target.closest('[data-tag-action]');
+      if (tagButton) {
+        const row = tagButton.closest('.qr-tag');
+        const id = Number(card.dataset.id);
+        const tagId = row.dataset.tag ? Number(row.dataset.tag) : null;
+        const firm = row.querySelector('[name="firm"]').value;
+        const details = row.querySelector('[name="details"]').value;
+        const deleting = tagButton.dataset.tagAction === 'delete';
+        if (deleting && !confirm('Delete this interview tag? The firm disappears from the card if no other interview mentions it.')) return;
+        tagButton.disabled = true;
+        try {
+          const { error } = await (deleting
+            ? supabase.rpc('admin_delete_sighting', { target_sighting: tagId })
+            : tagId
+              ? supabase.rpc('admin_update_sighting', { target_sighting: tagId, firm, details })
+              : supabase.rpc('admin_add_sighting', { target_question: id, firm, details }));
+          if (error) throw error;
+          await reloadAndReopen(id);
+          showMessage(deleting ? 'Interview tag deleted.' : 'Interview tag saved.', 'success');
+        } catch (error) {
+          tagButton.disabled = false;
+          showMessage(error.message || 'Could not save the interview tag.', 'error');
+        }
+        return;
+      }
       const button = event.target.closest('[data-action="remove-sub"]');
       if (!button) return;
       const id = Number(button.closest('.qr-card').dataset.id);
