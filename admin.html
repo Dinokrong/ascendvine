@@ -185,18 +185,28 @@
     }
 
     async function loadSemesters() {
-      await requireApprovedUser();
+      const user = await requireApprovedUser();
+      // Only my own Admin roles (Admins can see every Admin's rows, which listed each semester once per Admin).
       const { data, error } = await supabase
         .from('semester_memberships')
-        .select('semester_id, role, semesters(name, is_active)')
-        .eq('role', 'admin');
+        .select('semester_id, role, semesters(name, is_active, starts_on)')
+        .eq('role', 'admin')
+        .eq('user_id', user.id);
 
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
 
-      semesterSelect.innerHTML = data.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + '</option>'
+      const seen = new Set();
+      const semesters = data
+        .filter(item => item.semesters && !seen.has(item.semester_id) && seen.add(item.semester_id))
+        .sort((a, b) => String(a.semesters.starts_on).localeCompare(String(b.semesters.starts_on)));
+      const previous = semesterSelect.value;
+      semesterSelect.innerHTML = semesters.map(item =>
+        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + (item.semesters.is_active ? ' (current)' : '') + '</option>'
       ).join('');
+      const current = semesters.find(item => item.semesters.is_active);
+      if (previous && semesters.some(item => item.semester_id === previous)) semesterSelect.value = previous;
+      else if (current) semesterSelect.value = current.semester_id;
     }
 
     async function refresh() {
@@ -679,7 +689,7 @@
     const nsError = document.getElementById('ns-error');
     function suggestNext() {
       // Fall 2026 -> Spring 2027 -> Fall 2027 ...
-      const names = Array.from(semesterSelect.options).map(o => o.textContent);
+      const names = Array.from(semesterSelect.options).map(o => o.textContent.replace(' (current)', ''));
       let best = null;
       names.forEach(n => {
         const m = n.match(/^(Spring|Fall)\s+(\d{4})$/i);
@@ -700,7 +710,7 @@
       document.getElementById('ns-end').value = s.end;
       document.getElementById('ns-copy').checked = true;
       document.getElementById('ns-current').checked = false;
-      document.getElementById('ns-copy-from').textContent = semesterSelect.selectedOptions[0]?.textContent || 'this semester';
+      document.getElementById('ns-copy-from').textContent = (semesterSelect.selectedOptions[0]?.textContent || 'this semester').replace(' (current)', '');
       nsError.textContent = '';
       semesterDialog.showModal();
       document.getElementById('ns-name').focus();
