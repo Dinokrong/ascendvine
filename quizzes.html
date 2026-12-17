@@ -38,7 +38,7 @@
   </main>
 
   <script type="module">
-    import { supabase, requireApprovedUser } from './js/auth-client.js';
+    import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
     const ELIGIBLE_ROLES = ['associate', 'analyst'];
     const semesterSelect = document.getElementById('semester-select');
@@ -69,16 +69,14 @@
       user = await requireApprovedUser();
       const { data, error } = await supabase
         .from('semester_memberships')
-        .select('semester_id, role, semesters(name)')
+        .select('semester_id, role, semesters(name, is_active, starts_on)')
         .eq('user_id', user.id);
 
       if (error) throw error;
       const eligible = (data || []).filter(item => ELIGIBLE_ROLES.includes(item.role));
       if (!eligible.length) throw new Error('Only Associates and Analysts take weekly quizzes.');
 
-      semesterSelect.innerHTML = eligible.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + '</option>'
-      ).join('');
+      fillSemesterSelect(semesterSelect, eligible);
     }
 
     async function refresh() {

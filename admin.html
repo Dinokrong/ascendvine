@@ -32,6 +32,7 @@
           Semester
           <select id="semester-select"></select>
         </label>
+        <button class="admin-action" type="button" id="make-current-btn" hidden>Make current</button>
         <button class="admin-action secondary" type="button" id="new-semester-btn">+ New semester</button>
       </div>
     </header>
@@ -119,7 +120,7 @@
   <input type="file" id="group-photo-input" accept="image/*" hidden>
 
   <script type="module">
-    import { supabase, requireApprovedUser } from './js/auth-client.js';
+    import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
     const ROLES = ['admin', 'senior', 'vp', 'associate', 'analyst', 'general'];
     const message = document.getElementById('admin-message');
@@ -200,13 +201,7 @@
       const semesters = data
         .filter(item => item.semesters && !seen.has(item.semester_id) && seen.add(item.semester_id))
         .sort((a, b) => String(a.semesters.starts_on).localeCompare(String(b.semesters.starts_on)));
-      const previous = semesterSelect.value;
-      semesterSelect.innerHTML = semesters.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + (item.semesters.is_active ? ' (current)' : '') + '</option>'
-      ).join('');
-      const current = semesters.find(item => item.semesters.is_active);
-      if (previous && semesters.some(item => item.semester_id === previous)) semesterSelect.value = previous;
-      else if (current) semesterSelect.value = current.semester_id;
+      fillSemesterSelect(semesterSelect, semesters);
     }
 
     async function refresh() {
@@ -681,7 +676,28 @@
       }
     });
 
-    semesterSelect.addEventListener('change', () => refresh().catch(error => showMessage(error.message)));
+    const makeCurrentBtn = document.getElementById('make-current-btn');
+    function syncMakeCurrent() {
+      const option = semesterSelect.selectedOptions[0];
+      makeCurrentBtn.hidden = !option || option.textContent.endsWith(' (current)');
+    }
+    semesterSelect.addEventListener('change', () => { syncMakeCurrent(); refresh().catch(error => showMessage(error.message)); });
+    makeCurrentBtn.addEventListener('click', async () => {
+      const name = semesterSelect.selectedOptions[0].textContent;
+      if (!confirm('Make ' + name + ' the current semester?\n\nEveryone\'s Leaderboard, Groups, Quizzes and Grading pages will open on ' + name + ' by default. Other semesters stay available in the Semester menu, and no scores are deleted.')) return;
+      makeCurrentBtn.disabled = true;
+      try {
+        const { error } = await supabase.rpc('admin_set_current_semester', { target_semester: semesterSelect.value });
+        if (error) throw error;
+        await loadSemesters();
+        syncMakeCurrent();
+        showMessage(name + ' is now the current semester.', 'success');
+      } catch (error) {
+        showMessage(error.message || 'Could not change the current semester.');
+      } finally {
+        makeCurrentBtn.disabled = false;
+      }
+    });
 
     // ---------- New semester ----------
     const semesterDialog = document.getElementById('semester-dialog');
@@ -732,6 +748,7 @@
         if (error) throw error;
         await loadSemesters();
         semesterSelect.value = data;
+        syncMakeCurrent();
         await refresh();
         semesterDialog.close();
         showMessage('Created ' + document.getElementById('ns-name').value.trim() + '. Drag members into groups for the new semester.', 'success');
@@ -744,6 +761,7 @@
 
     try {
       await loadSemesters();
+      syncMakeCurrent();
       await refresh();
     } catch (error) {
       showMessage(error.message || 'Unable to load the admin dashboard.');

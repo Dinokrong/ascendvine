@@ -82,9 +82,13 @@
       navRight.innerHTML =
         roleMenu +
         (generalOnly
-          ? '<a href="profile.html" class="nav-menu-trigger' + (page === 'profile.html' ? ' active' : '') + '">Profile</a>'
+          ? navMenu('Account', [
+            link('profile.html', 'My Profile'),
+            link('bookmarks.html', 'My Bookmarks')
+          ])
           : navMenu('Account', [
             link('profile.html', 'My Profile'),
+            link('bookmarks.html', 'My Bookmarks'),
             link('groups.html', 'My Group')
           ])) +
         '<button type="button" class="nav-sign-out">Sign Out</button>';
@@ -512,7 +516,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var current = filteredCards[currentIndex];
     if (current && current.id === id) paintBookmark(current);
     paintGridBookmark(id);
-    showReportToast(adding ? 'Bookmarked. Find it under Profile \u2192 Bookmarks.' : 'Bookmark removed.');
+    showReportToast(adding ? 'Bookmarked. See Account \u2192 My Bookmarks.' : 'Bookmark removed.');
     try {
       var auth = await import('./js/auth-client.js');
       var result = adding
