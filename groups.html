@@ -53,7 +53,7 @@
   </main>
 
   <script type="module">
-    import { supabase, requireApprovedUser } from './js/auth-client.js';
+    import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
     const message = document.getElementById('group-message');
     const semesterSelect = document.getElementById('semester-select');
@@ -92,15 +92,13 @@
       currentUser = await requireApprovedUser();
       const { data, error } = await supabase
         .from('semester_memberships')
-        .select('semester_id, role, semesters(name, is_active)')
+        .select('semester_id, role, semesters(name, is_active, starts_on)')
         .eq('user_id', currentUser.id);
 
       if (error) throw error;
       if (!data?.length) throw new Error('You are not assigned to a semester yet.');
 
-      semesterSelect.innerHTML = data.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + '</option>'
-      ).join('');
+      fillSemesterSelect(semesterSelect, data);
     }
 
     async function refresh() {

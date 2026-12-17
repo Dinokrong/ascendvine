@@ -85,7 +85,7 @@
   </main>
 
   <script type="module">
-    import { supabase, requireApprovedUser } from './js/auth-client.js';
+    import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
     const message = document.getElementById('quiz-message');
     const semesterSelect = document.getElementById('semester-select');
@@ -238,17 +238,14 @@
       const user = await requireApprovedUser();
       const { data, error } = await supabase
         .from('semester_memberships')
-        .select('semester_id, role, semesters(name)')
+        .select('semester_id, role, semesters(name, is_active, starts_on)')
         .eq('user_id', user.id)
         .eq('role', 'admin');
 
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
 
-      semesterSelect.innerHTML = data.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + '</option>'
-      ).join('');
-      semesterSelect.value = data[0].semester_id;
+      fillSemesterSelect(semesterSelect, data);
     }
 
     const FILTERS = [

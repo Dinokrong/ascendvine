@@ -61,3 +61,14 @@ $$;
 
 revoke all on function public.admin_create_semester(text, date, date, uuid, boolean) from public, anon;
 grant execute on function public.admin_create_semester(text, date, date, uuid, boolean) to authenticated;
+
+-- Admin → Members & Groups → "Make current": the semester every page opens on by default.
+create or replace function public.admin_set_current_semester(target_semester uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_any_admin() then raise exception 'Only Admins can change the current semester'; end if;
+  if not exists (select 1 from public.semesters where id = target_semester) then raise exception 'That semester does not exist'; end if;
+  update public.semesters set is_active = (id = target_semester) where is_active or id = target_semester;
+end; $$;
+revoke all on function public.admin_set_current_semester(uuid) from public, anon;
+grant execute on function public.admin_set_current_semester(uuid) to authenticated;

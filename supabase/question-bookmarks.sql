@@ -16,3 +16,13 @@ create policy "Members read own bookmarks" on public.question_bookmarks for sele
 create policy "Members add own bookmarks" on public.question_bookmarks for insert to authenticated
   with check (user_id = auth.uid() and public.is_approved_user());
 create policy "Members remove own bookmarks" on public.question_bookmarks for delete to authenticated using (user_id = auth.uid());
+
+-- Members' own notes on each bookmark (My Bookmarks page).
+alter table public.question_bookmarks add column if not exists note text not null default '';
+alter table public.question_bookmarks drop constraint if exists question_bookmarks_note_len;
+alter table public.question_bookmarks add constraint question_bookmarks_note_len check (char_length(note) <= 4000);
+alter table public.question_bookmarks add column if not exists note_updated_at timestamptz;
+grant update (note, note_updated_at) on public.question_bookmarks to authenticated;
+drop policy if exists "Members edit own bookmark notes" on public.question_bookmarks;
+create policy "Members edit own bookmark notes" on public.question_bookmarks for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());

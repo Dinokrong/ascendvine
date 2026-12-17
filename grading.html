@@ -37,7 +37,7 @@
   </main>
 
   <script type="module">
-    import { supabase, requireApprovedUser } from './js/auth-client.js';
+    import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
     import { downloadSubmissionPdf, downloadQuizPdf } from './js/quiz-pdf.js';
 
     const ALLOWED_ROLES = ['admin', 'senior', 'vp'];
@@ -75,16 +75,14 @@
       currentUser = await requireApprovedUser();
       const { data, error } = await supabase
         .from('semester_memberships')
-        .select('semester_id, role, semesters(name, is_active)')
+        .select('semester_id, role, semesters(name, is_active, starts_on)')
         .eq('user_id', currentUser.id);
 
       if (error) throw error;
       memberships = (data || []).filter(item => ALLOWED_ROLES.includes(item.role));
       if (!memberships.length) throw new Error('Quiz grading is available only to Admins, Seniors, and Vice Presidents.');
 
-      semesterSelect.innerHTML = memberships.map(item =>
-        '<option value="' + item.semester_id + '">' + esc(item.semesters.name) + '</option>'
-      ).join('');
+      fillSemesterSelect(semesterSelect, memberships);
     }
 
     async function refresh() {

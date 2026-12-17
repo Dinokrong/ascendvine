@@ -185,3 +185,23 @@ export async function getMyMemberships() {
   if (error) throw error;
   return data || [];
 }
+
+// Fills a Semester picker: each semester once, oldest first, the current one marked and chosen
+// (or keeps what was chosen before, e.g. after a refresh).
+export function fillSemesterSelect(select, rows) {
+  const seen = new Set();
+  const list = (rows || [])
+    .filter(item => item.semesters && !seen.has(item.semester_id) && seen.add(item.semester_id))
+    .sort((a, b) => String(a.semesters.starts_on || '').localeCompare(String(b.semesters.starts_on || '')));
+  const previous = select.value;
+  select.replaceChildren(...list.map(item => {
+    const option = document.createElement('option');
+    option.value = item.semester_id;
+    option.textContent = item.semesters.name + (item.semesters.is_active ? ' (current)' : '');
+    return option;
+  }));
+  const current = list.find(item => item.semesters.is_active) || list[list.length - 1];
+  if (previous && list.some(item => item.semester_id === previous)) select.value = previous;
+  else if (current) select.value = current.semester_id;
+  return list;
+}
