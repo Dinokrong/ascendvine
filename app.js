@@ -253,11 +253,12 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     cardNewBadge.hidden        = !card.is_new;
     cardContribBadge.hidden    = !card.is_contributed;
     cardQuestion.textContent   = card.question;
-    renderSightings(card);
     cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
     cardAiNote.hidden          = !(card.answer_ai && card.answer);
-    cardReported.textContent   = card.reported ? 'Source: ' + card.reported : '';
-    cardReported.hidden        = !card.reported || (card.is_contributed && (card.sightings || []).length > 0);
+    var source = sourceText(card);
+    cardReported.textContent   = source ? 'Source: ' + source : '';
+    cardReported.hidden        = !source;
+    document.getElementById('card-sightings').hidden = true;
     cardCounter.textContent    = 'Card ' + (currentIndex + 1) + ' of ' + filteredCards.length;
     qbCount.textContent        = filteredCards.length.toLocaleString() + ' questions';
 
@@ -280,10 +281,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   }
 
   function renderSightings(card) {
-    var el = document.getElementById('card-sightings');
-    var html = sightingsHtml(card);
-    el.hidden = !html;
-    el.innerHTML = html;
+    var source = sourceText(card);
+    cardReported.textContent = source ? 'Source: ' + source : '';
+    cardReported.hidden = !source;
   }
 
   // "Asked in 2 member interviews: Raymond James (SA 2028) | Houlihan Lokey (…) · 2 members" (card and grid view).
@@ -301,6 +301,25 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var labels = groups.map(function(g) { return g.label + (g.count > 1 ? ' \u00b7 ' + g.count + ' members' : ''); });
     var shown = labels.slice(0, 4).join(' | ') + (labels.length > 4 ? ' | +' + (labels.length - 4) + ' more' : '');
     return '<b>Asked in ' + rows.length + (rows.length === 1 ? ' member interview' : ' member interviews') + ':</b> ' + escHtml(shown);
+  }
+
+  // One "Source:" line: the original source plus every member interview, e.g.
+  // "Wells Fargo interview | Raymond James (St. Petersburg, Healthcare Tech group, First round, SA 2028)".
+  // The same firm + notes from several members show once, with "(2 members)".
+  function sourceText(card) {
+    var parts = [];
+    var rows = card.sightings || [];
+    // A member-added question's source is the adder's own interview, already in the list below.
+    if (card.reported && !(card.is_contributed && rows.length)) parts.push(card.reported);
+    var byKey = {};
+    rows.forEach(function(row) {
+      var key = (row.firm || '').toLowerCase() + '|' + (row.details || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (!byKey[key]) { byKey[key] = { label: sightingLabel(row), count: 0 }; parts.push(byKey[key]); }
+      byKey[key].count++;
+    });
+    return parts.map(function(p) {
+      return typeof p === 'string' ? p : p.label + (p.count > 1 ? ' (' + p.count + ' members)' : '');
+    }).join(' | ');
   }
 
   // ---- Grid render ----
@@ -331,7 +350,6 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             '<div class="card-badges"><span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
             (card.is_contributed ? '<span class="qb-contrib-badge">Contributed by AIG member</span>' : '') + '</div>' +
             '<p class="gc-question">' + escHtml(card.question) + '</p>' +
-            (sightingsHtml(card) ? '<p class="gc-sightings">' + sightingsHtml(card) + '</p>' : '') +
             '<div class="gc-hint">Click to reveal answer</div>' +
           '</div>' +
           '<div class="gc-card-back">' +
@@ -339,8 +357,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
             '<p class="gc-answer-label">Answer</p>' +
             '<p class="gc-answer">' + escHtml(card.answer || 'No answer provided.') + '</p>' +
             (card.answer_ai && card.answer ? '<p class="gc-ai-note">&#10024; AI-generated answer. If it\u2019s wrong, please report it.</p>' : '') +
-            (card.reported && !(card.is_contributed && (card.sightings || []).length) ? '<p class="gc-reported">Source: ' + escHtml(card.reported) + '</p>' : '') +
-            (sightingsHtml(card) ? '<p class="gc-sightings">' + sightingsHtml(card) + '</p>' : '') +
+            (sourceText(card) ? '<p class="gc-reported">Source: ' + escHtml(sourceText(card)) + '</p>' : '') +
             (fromDatabase ? '<button type="button" class="gc-report" data-report="' + card.id + '">Report question</button>' : '') +
           '</div>' +
         '</div>';
@@ -593,12 +610,14 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     opts = opts || {};
     var proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     var wrap = document.createElement('div');
-    wrap.className = 'ss' + (opts.compact ? ' ss-compact' : '');
+    wrap.className = 'ss' + (opts.compact ? ' ss-compact' : '') + (opts.menu ? ' ss-menu' : '');
+    if (opts.width) wrap.style.width = opts.width;
     var input = document.createElement('input');
     input.type = 'text';
     input.className = 'ss-input';
     input.autocomplete = 'off';
     input.spellcheck = false;
+    if (opts.menu) { input.readOnly = true; input.style.cursor = 'pointer'; }
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-expanded', 'false');
     input.setAttribute('aria-autocomplete', 'list');
@@ -627,7 +646,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
     function sync() {
       var v = proto.get.call(select);
-      input.value = v === emptyValue ? '' : labelOf(v);
+      input.value = v === emptyValue && !opts.menu ? '' : labelOf(v);
       input.placeholder = opts.placeholder || labelOf(emptyValue) || 'Type to search…';
       wrap.classList.toggle('has-value', v !== emptyValue);
     }
@@ -661,22 +680,32 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     }
     function render() {
       var q = input.value.trim().toLowerCase();
-      if (wrap.classList.contains('has-value') && input.value === labelOf(proto.get.call(select))) q = '';
+      if (opts.menu || input.value === labelOf(proto.get.call(select))) q = '';
       var counts = opts.counts ? opts.counts() : null;
       var fixed = [], firms = [];
+      var hasGroups = !!select.querySelector('optgroup');
       Array.prototype.forEach.call(select.options, function(o) {
         if (o.value === emptyValue || o.value === NEW_OPTION) { fixed.push(o); return; }
         var s = score(o.textContent, q);
-        if (s) firms.push({ o: o, s: s, n: counts ? (counts[o.value] || 0) : 0 });
+        var group = !hasGroups ? '' : o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label.replace(/[\u2500\-]/g, '').trim() : (opts.firstGroup || 'Other');
+        if (s) firms.push({ o: o, s: s, n: counts ? (counts[o.value] || 0) : 0, g: group, at: firms.length });
       });
-      firms.sort(function(a, b) { return b.s - a.s || b.n - a.n || a.o.textContent.localeCompare(b.o.textContent); });
+      // Menus keep the page's order; search results put the best match first.
+      if (!opts.menu) firms.sort(function(a, b) { return b.s - a.s || b.n - a.n || a.o.textContent.localeCompare(b.o.textContent); });
+      if (hasGroups) {
+        var order = [];
+        firms.forEach(function(f) { if (order.indexOf(f.g) < 0) order.push(f.g); });
+        firms.sort(function(a, b) { return order.indexOf(a.g) - order.indexOf(b.g) || (opts.menu || !q ? a.at - b.at : 0); });
+      }
       var shown = firms.slice(0, q ? 50 : 200);
       items = [];
       var html = '';
       fixed.filter(function(o) { return o.value === emptyValue && !q; }).forEach(function(o) {
         items.push(o.value); html += '<li role="option" class="ss-item ss-muted" data-i="' + (items.length - 1) + '">' + escHtml(o.textContent) + '</li>';
       });
+      var lastGroup = null;
       shown.forEach(function(f) {
+        if (hasGroups && f.g !== lastGroup) { html += '<li class="ss-group">' + escHtml(f.g) + '</li>'; lastGroup = f.g; }
         items.push(f.o.value);
         html += '<li role="option" class="ss-item" data-i="' + (items.length - 1) + '"><span>' + highlight(f.o.textContent, q) + '</span>' +
           (counts && f.n ? '<small>' + f.n + '</small>' : '') + '</li>';
@@ -689,7 +718,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           (q && !exact ? '+ Add \u201c' + escHtml(input.value.trim()) + '\u201d as a new firm' : escHtml(o.textContent)) + '</li>';
       });
       list.innerHTML = html;
-      active = q && items.length ? (items[0] === emptyValue && items.length > 1 ? 1 : 0) : -1;
+      active = q && items.length ? (items[0] === emptyValue && items.length > 1 ? 1 : 0) : items.indexOf(proto.get.call(select));
+      var current = proto.get.call(select);
+      Array.prototype.forEach.call(list.querySelectorAll('.ss-item'), function(li) {
+        li.classList.toggle('selected', items[Number(li.dataset.i)] === current);
+      });
       paint();
     }
     function paint() {
@@ -704,11 +737,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       var r = input.getBoundingClientRect();
       list.style.position = 'fixed';
       list.style.top = (r.bottom + 6) + 'px';
-      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(340, window.innerWidth * 0.9) - 8)) + 'px';
       list.style.minWidth = r.width + 'px';
+      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - list.offsetWidth - 8)) + 'px';
       list.style.maxHeight = Math.max(160, Math.min(300, window.innerHeight - r.bottom - 20)) + 'px';
     }
-    function open() { if (!list.hidden) return; list.hidden = false; input.setAttribute('aria-expanded', 'true'); place(); render(); }
+    function open() { if (!list.hidden) return; list.hidden = false; input.setAttribute('aria-expanded', 'true'); render(); place(); }
     window.addEventListener('scroll', function(e) { if (!list.hidden && !list.contains(e.target)) close(); }, true);
     window.addEventListener('resize', function() { if (!list.hidden) close(); });
     function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); }
@@ -726,9 +759,10 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       }
     }
 
-    input.addEventListener('focus', function() { input.select(); open(); });
-    input.addEventListener('click', open);
-    input.addEventListener('input', function() { list.hidden = false; input.setAttribute('aria-expanded', 'true'); place(); render(); });
+    input.addEventListener('focus', function() { if (!opts.menu) input.select(); open(); });
+    input.addEventListener('click', function() { if (opts.menu && !list.hidden && document.activeElement === input && input.dataset.justFocused !== '1') close(); else open(); input.dataset.justFocused = ''; });
+    input.addEventListener('mousedown', function() { if (document.activeElement !== input) input.dataset.justFocused = '1'; });
+    input.addEventListener('input', function() { list.hidden = false; input.setAttribute('aria-expanded', 'true'); render(); place(); });
     input.addEventListener('keydown', function(e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); open();
@@ -750,8 +784,15 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     });
     clear.addEventListener('mousedown', function(e) { e.preventDefault(); });
     clear.addEventListener('click', function() { pick(emptyValue); input.focus(); });
+    if (opts.menu) clear.remove();
     sync();
     return { sync: sync };
+  }
+
+  function topicCounts() {
+    var counts = {};
+    QUESTIONS.forEach(function(q) { counts[q.topic] = (counts[q.topic] || 0) + 1; });
+    return counts;
   }
 
   function firmCounts() {
@@ -851,6 +892,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var sameError   = document.getElementById('same-error');
   var sameSubmit  = document.getElementById('same-submit');
   var sameTarget  = null;
+  makeSearchSelect(filterType, { emptyValue: 'all', menu: true, compact: true, width: '150px' });
+  makeSearchSelect(filterTopic, { emptyValue: 'all', placeholder: 'All topics', compact: true, width: '240px', firstGroup: 'Technical', counts: topicCounts });
+  makeSearchSelect(filterDiff, { emptyValue: 'all', menu: true, compact: true, width: '140px' });
   makeSearchSelect(filterFirm, { emptyValue: 'all', placeholder: 'All firms', counts: firmCounts, compact: true });
   makeSearchSelect(addFirm, { placeholder: 'Type a firm, or leave blank' });
   makeSearchSelect(sameFirm, { placeholder: 'Type a firm…' });
