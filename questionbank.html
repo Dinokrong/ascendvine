@@ -256,6 +256,15 @@
     </div>
 
     <div class="filter-group">
+      <label for="filter-round">Round</label>
+      <select id="filter-round" class="qb-select">
+        <option value="all">All Rounds</option>
+        <option value="interview">Interview</option>
+        <option value="hirevue">HireVue</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
       <label for="filter-firm">Reported At</label>
       <select id="filter-firm" class="qb-select">
         <option value="all">All Firms</option>
@@ -414,6 +423,9 @@
           <select id="same-firm"></select>
           <input class="new-name" type="text" id="same-new-firm" maxlength="60" placeholder="New firm name" hidden>
         </label>
+        <label class="report-details-label">Round
+          <select id="same-round"><option value="interview">Live interview</option><option value="hirevue">HireVue</option></select>
+        </label>
         <label class="report-details-label wide">Interview notes
           <input type="text" id="same-details" maxlength="300" placeholder="e.g. SA 2028, First round, New York, M&amp;A group">
         </label>
@@ -512,6 +524,9 @@ Technical
           <select name="firm" id="add-firm"></select>
           <input type="text" class="new-name" name="newFirm" maxlength="60" placeholder="New firm name" hidden>
         </label>
+        <label class="report-details-label">Round
+          <select name="round"><option value="interview">Live interview</option><option value="hirevue">HireVue</option></select>
+        </label>
         <label class="report-details-label wide">Interview details (optional)
           <input type="text" name="details" maxlength="300" placeholder="e.g. SA 2026, first round, New York">
         </label>
@@ -525,7 +540,7 @@ Technical
   </dialog>
   <div class="report-toast" id="report-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
   <script type="module" src="js/practice-tracker.js"></script>
 </body>
 </html>
