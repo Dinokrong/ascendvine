@@ -220,6 +220,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   var filterType     = document.getElementById('filter-type');
   var filterTopic    = document.getElementById('filter-topic');
   var filterDiff     = document.getElementById('filter-difficulty');
+  var filterRound    = document.getElementById('filter-round');
   var filterFirm     = document.getElementById('filter-firm');
   var resetBtn       = document.getElementById('btn-reset-filters');
   var viewToggle     = document.getElementById('view-mode-toggle');
@@ -382,7 +383,27 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   }
 
   // ---- Apply filters ----
+  // HireVue questions are the ones whose interview notes mention HireVue.
+  var HIREVUE = /hire\s*-?\s*vue/i;
+  function hireVueCount(q) {
+    var rows = q.sightings && q.sightings.length ? q.sightings : [{ details: q.source }];
+    var hv = rows.filter(function(r) { return HIREVUE.test(r.details || ''); }).length;
+    return { hirevue: hv, live: rows.length - hv };
+  }
+  function matchesRound(q, round) {
+    if (round === 'all') return true;
+    var c = hireVueCount(q);
+    return round === 'hirevue' ? c.hirevue > 0 : c.live > 0;
+  }
+  // Add "HireVue" to the notes when that round is picked (and it isn't written already).
+  function withRound(round, details) {
+    details = (details || '').trim();
+    if (round !== 'hirevue' || HIREVUE.test(details)) return details;
+    return details ? 'HireVue, ' + details : 'HireVue';
+  }
+
   function matchesFilters(q) {
+    if (!matchesRound(q, filterRound.value)) return false;
     var type  = filterType.value;
     var topic = filterTopic.value;
     var diff  = filterDiff.value;
@@ -438,6 +459,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   filterTopic.addEventListener('change', applyFilters);
   filterDiff.addEventListener('change', applyFilters);
+  filterRound.addEventListener('change', applyFilters);
   filterFirm.addEventListener('change', applyFilters);
 
   // ---- Reset button ----
@@ -445,6 +467,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     filterType.value  = 'all';
     filterTopic.value = 'all';
     filterDiff.value  = 'all';
+    filterRound.value = 'all';
     filterFirm.value  = 'all';
     applyFilters();
   });
@@ -903,6 +926,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     // Start from the filters the member is looking at.
     if (filterType.value !== 'all') addForm.elements.type.value = filterType.value;
     if (filterDiff.value !== 'all') addForm.elements.difficulty.value = filterDiff.value;
+    if (filterRound.value !== 'all') addForm.elements.round.value = filterRound.value;
     fillSelect(addTopic, null, optionValues(filterTopic), '+ Add a new topic…');
     fillSelect(addFirm, { label: 'Not from a specific firm', value: '' },
       optionValues(filterFirm).filter(function(v) { return v !== 'Unspecified'; }), '+ Add a new firm…');
@@ -960,6 +984,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   makeSearchSelect(filterType, { emptyValue: 'all', menu: true, compact: true, width: '150px' });
   makeSearchSelect(filterTopic, { emptyValue: 'all', placeholder: 'All topics', compact: true, width: '240px', firstGroup: 'Technical', counts: topicCounts });
   makeSearchSelect(filterDiff, { emptyValue: 'all', menu: true, compact: true, width: '140px' });
+  makeSearchSelect(filterRound, { emptyValue: 'all', menu: true, compact: true, width: '140px' });
   makeSearchSelect(filterFirm, { emptyValue: 'all', placeholder: 'All firms', counts: firmCounts, compact: true });
   makeSearchSelect(addFirm, { placeholder: 'Type a firm, or leave blank' });
   makeSearchSelect(sameFirm, { placeholder: 'Type a firm…' });
@@ -997,6 +1022,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     else sameFirm.value = f.firm.value;
     sameNewFirm.hidden = sameFirm.value !== NEW_OPTION;
     sameDetails.value = f.details.value.trim();
+    document.getElementById('same-round').value = f.round.value;
     sameError.textContent = '';
     sameSubmit.disabled = false;
     sameDialog.showModal();
@@ -1014,7 +1040,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     e.preventDefault();
     if (!sameTarget) return;
     var firm = sameFirm.value === NEW_OPTION ? sameNewFirm.value.trim() : sameFirm.value;
-    var details = sameDetails.value.trim();
+    var details = withRound(document.getElementById('same-round').value, sameDetails.value);
     if (sameFirm.value === NEW_OPTION && !firm) { sameError.textContent = 'Type the new firm name.'; sameNewFirm.focus(); return; }
     if (!firm && !details) { sameError.textContent = 'Choose the firm or add notes on the interview.'; sameFirm.focus(); return; }
     sameSubmit.disabled = true;
@@ -1149,7 +1175,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
       var auth = await import('./js/auth-client.js');
       var result = await auth.supabase.rpc('submit_question', {
         question: f.question.value, answer: f.answer.value, topic: topic,
-        difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: f.details.value,
+        difficulty: f.difficulty.value, type: f.type.value, firm: firm, details: withRound(f.round.value, f.details.value),
         answer_is_ai: addForm.dataset.aiAnswer === '1' && !!f.answer.value.trim()
       });
       if (result.error) throw result.error;
