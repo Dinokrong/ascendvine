@@ -10,7 +10,7 @@ const COURSE_KEY = 'avine-vl-course';
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
   { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1' },
-  { name: 'Avine Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2' },
+  { name: 'Lum0vest Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -147,6 +147,9 @@ async function start() {
   if (localStorage.getItem(COURSE_KEY) === 'Avine Foundation Modeling') localStorage.setItem(COURSE_KEY, COURSES[0].name);
   const oldLast = localStorage.getItem(LAST_KEY);
   if (oldLast && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, oldLast);
+  // Advanced course was renamed too: keep each person's place.
+  const adv = localStorage.getItem(LAST_KEY + ':Avine Advanced Modeling');
+  if (adv && !localStorage.getItem(LAST_KEY + ':' + COURSES[1].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[1].name, adv);
   const ready = courseList().filter((c) => c.ready).map((c) => c.name);
   const wanted = new URLSearchParams(location.search).get('course');
   if (wanted && ready.includes(wanted)) openCourse(wanted); else renderShelf();
