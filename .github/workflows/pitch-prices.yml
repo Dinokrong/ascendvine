@@ -1,0 +1,21 @@
+name: Pitch prices
+# Saves free daily closing prices for the Stock Pitches P&L tracker (AIG Resources).
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'   # weekdays after US market close
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock stock-sdk@2
+      - run: node scripts/pitch-prices.mjs
+        env:
+          PITCH_JOB_SECRET: ${{ secrets.PITCH_JOB_SECRET }}

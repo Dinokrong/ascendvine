@@ -44,6 +44,7 @@ function newest(list) {
 const pageIntro = document.querySelector('.vl-sub');
 
 function renderShelf() {
+  tracker = null;
   openShelf = null;
   if (pageIntro) pageIntro.hidden = false;
   history.replaceState(null, '', location.pathname);
@@ -83,7 +84,11 @@ function renderInside(term = '') {
     }).join('');
   }).join('');
   document.getElementById('rl-files').innerHTML = body || '<p class="vl-message">Nothing matches.</p>';
+  if (tracker) tracker.decorate(document.getElementById('rl-files'));
 }
+
+// Stock Pitches get a P&L panel on the right (loaded only for that folder).
+let tracker = null;
 
 function openFolder(key, fromEl) {
   const go = () => {
@@ -94,8 +99,16 @@ function openFolder(key, fromEl) {
       '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
       '<div class="rl-titles"><h2>' + esc(SHELVES[key].name) + '</h2><p class="rl-desc">' + esc(SHELVES[key].desc) + '</p></div>' +
       '<input type="search" class="rl-search" id="rl-search" placeholder="Search this folder…" aria-label="Search this folder"></div>' +
-      '<div class="rl-chips" id="rl-chips"></div><div id="rl-files"></div></div>';
+      '<div class="rl-chips" id="rl-chips"></div>' +
+      (key === 'pitches' ? '<div class="pt-layout"><div id="rl-files"></div><aside class="pt-panel" id="pt-panel" aria-live="polite"></aside></div>' : '<div id="rl-files"></div>') + '</div>';
+    tracker = null;
     renderInside();
+    if (key === 'pitches') {
+      import('./pitch-tracker.js?v=1').then((m) => {
+        if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
+        tracker = m; m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
+      }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
+    }
     window.scrollTo({ top: 0 });
     document.getElementById('rl-back').addEventListener('click', renderShelf);
     document.getElementById('rl-search').addEventListener('input', (e) => renderInside(e.target.value));
