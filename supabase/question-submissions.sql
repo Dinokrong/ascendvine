@@ -87,7 +87,7 @@ begin
   if (
     select count(*) from public.question_bank
     where submitted_by = auth.uid() and created_at > now() - interval '1 hour'
-  ) >= 20 then
+  ) >= 50 then
     raise exception 'You have added a lot of questions in the last hour. Please try again later';
   end if;
 
