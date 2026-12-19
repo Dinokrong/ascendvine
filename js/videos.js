@@ -88,13 +88,12 @@ function renderCourses() {
     const done = vids.filter((v) => watched.has(v.drive_id)).length;
     const pct = vids.length ? Math.round(done / vids.length * 100) : 0;
     if (!c.ready) {
-      return '<div class="vl-course-card soon" aria-disabled="true"><span class="vl-course-tag">Coming soon</span>' +
-        '<strong>' + esc(c.name) + '</strong><span class="vl-course-blurb">' + esc(c.blurb) + '</span></div>';
+      return '<div class="vl-course-card soon" aria-disabled="true" title="' + esc(c.blurb) + '">' +
+        '<span class="vl-course-row"><strong>' + esc(c.name) + '</strong><span class="vl-course-tag">Coming soon</span></span></div>';
     }
     return '<button type="button" class="vl-course-card' + (c.name === course ? ' active' : '') + '" data-course="' + esc(c.name) + '">' +
-      '<span class="vl-course-tag">' + vids.length + ' lessons</span><strong>' + esc(c.name) + '</strong>' +
-      '<span class="vl-course-blurb">' + esc(c.blurb) + '</span>' +
-      '<span class="vl-course-bar"><span style="width:' + pct + '%"></span></span><span class="vl-course-pct">' + pct + '% opened</span></button>';
+      '<span class="vl-course-row"><strong>' + esc(c.name) + '</strong><span class="vl-course-tag">' + vids.length + ' lessons</span></span>' +
+      '<span class="vl-course-row"><span class="vl-course-bar"><span style="width:' + pct + '%"></span></span><span class="vl-course-pct">' + pct + '% opened</span></span></button>';
   }).join('');
 }
 

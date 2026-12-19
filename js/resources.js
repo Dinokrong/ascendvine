@@ -8,10 +8,10 @@ const vframe = document.getElementById('rl-vframe');
 
 // Folder colors and names, in shelf order.
 const SHELVES = {
-  pitches:   { name: 'Stock Pitches',          blurb: 'Final pitches by semester', c: '#E07A2E', l: '#F0A262', d: '#B85F1E' },
-  midterms:  { name: 'Midterm Presentations',  blurb: 'Industry deep dives',       c: '#3F6FB5', l: '#6D95D1', d: '#2E5390' },
-  weekly:    { name: 'Weekly Market Updates',  blurb: 'Week-by-week news decks',   c: '#2F8F6A', l: '#5DB38F', d: '#22704F' },
-  templates: { name: 'Templates & Guides',     blurb: 'Resume, guides, samples',   c: '#8A5CB8', l: '#AE86D6', d: '#6B4393' },
+  pitches:   { name: 'Stock Pitches',         c: '#D9772B' },
+  midterms:  { name: 'Midterm Presentations', c: '#5F7FA8' },
+  weekly:    { name: 'Weekly Market Updates', c: '#6F9478' },
+  templates: { name: 'Templates & Guides',    c: '#9B7493' },
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,7 +32,7 @@ function img(id, ext) {
 
 function styleVars(key) {
   const s = SHELVES[key];
-  return '--fc:' + s.c + ';--fc-light:' + s.l + ';--fc-dark:' + s.d;
+  return '--fc:' + s.c;
 }
 
 function newest(list) {
@@ -49,7 +49,7 @@ function renderShelf() {
     const sems = new Set(items.map((r) => r.semester)).size;
     return '<button type="button" class="rl-folder" data-shelf="' + k + '" style="' + styleVars(k) + '" aria-label="Open ' + esc(SHELVES[k].name) + '">' +
       '<span class="rl-back"></span>' +
-      peek.map((p) => '<span class="rl-paper">' + img(p.drive_id, p.ext) + '</span>').join('') +
+      peek.map((p, i) => '<span class="rl-paper p' + (i + 1) + '">' + img(p.drive_id, p.ext) + '</span>').join('') +
       '<span class="rl-front"><strong>' + esc(SHELVES[k].name) + '</strong><span>' + items.length + ' files · ' + sems + (sems === 1 ? ' group' : ' semesters') + '</span></span>' +
     '</button>';
   }).join('') + '</div>';
