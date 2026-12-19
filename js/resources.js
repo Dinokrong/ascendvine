@@ -81,12 +81,12 @@ function closeFolder() {
     f.classList.add('opening', 'opened');
     void shelf.offsetWidth;                 // apply the "fully opened" look instantly
     shelf.classList.remove('rl-still');
-    requestAnimationFrame(() => {
-      f.classList.remove('opened');          // folder fades back in from the zoom
-      setTimeout(() => { f.classList.add('closing'); f.classList.remove('opening'); }, 320);   // front closes, glides home
-      setTimeout(() => shelf.classList.remove('focusing'), 620);                               // other folders return
-      setTimeout(() => f.classList.remove('closing'), 1300);
-    });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      f.classList.add('landing'); f.classList.remove('opened');                                  // 1. zooms down into view
+      setTimeout(() => { f.classList.add('closing'); f.classList.remove('landing', 'opening'); }, 340); // 2. front closes, then 3. glides home
+      setTimeout(() => shelf.classList.remove('focusing'), 720);                                 //    while the other folders return
+      setTimeout(() => f.classList.remove('closing'), 1400);
+    }));
   }, 260);
 }
 
