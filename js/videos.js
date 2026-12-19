@@ -1,10 +1,17 @@
-// Video Library (beta, admins only): lessons play from Google Drive's viewer; worksheets and PDFs download on click.
+// Video Library (beta, admins only): each course's lessons play from Google Drive's viewer; worksheets and PDFs download on click.
 // The list of lessons lives in the database (video_library), readable by admins only.
 import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
 
 const root = document.getElementById('vl-root');
 const WATCHED_KEY = 'avine-vl-watched';
 const LAST_KEY = 'avine-vl-last';
+const COURSE_KEY = 'avine-vl-course';
+// Courses in display order. A "soon" course shows as a locked card until its videos are added
+// to video_library with that course name; then it turns on by itself.
+const COURSES = [
+  { name: 'Avine Foundation Modeling', blurb: 'Stocks, valuation, and building a model from scratch.' },
+  { name: 'Avine Advanced Modeling', blurb: 'Deeper modeling. Coming later.', soon: true },
+];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const preview = (id) => 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
@@ -12,7 +19,9 @@ const preview = (id) => 'https://drive.google.com/file/d/' + encodeURIComponent(
 const download = (id) => 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id);
 const watched = new Set(JSON.parse(localStorage.getItem(WATCHED_KEY) || '[]'));
 
-let lessons = [];   // videos in course order
+let all = [];       // every row, all courses
+let course = '';
+let lessons = [];   // videos in the chosen course, in order
 let files = [];
 let current = -1;
 
@@ -44,7 +53,7 @@ function play(index, autoplay) {
   renderFiles(lesson);
   watched.add(lesson.drive_id);
   localStorage.setItem(WATCHED_KEY, JSON.stringify([...watched]));
-  localStorage.setItem(LAST_KEY, lesson.drive_id);
+  localStorage.setItem(LAST_KEY + ':' + course, lesson.drive_id);
   document.querySelectorAll('.vl-lesson').forEach((b) => {
     const on = Number(b.dataset.index) === index;
     b.classList.toggle('active', on);
@@ -61,6 +70,48 @@ function play(index, autoplay) {
 function updateProgress() {
   const done = lessons.filter((l) => watched.has(l.drive_id)).length;
   document.getElementById('vl-progress').textContent = done + ' of ' + lessons.length + ' opened';
+  renderCourses();
+}
+
+function courseList() {
+  const names = [...new Set(all.map((r) => r.course))];
+  const list = COURSES.map((c) => ({ ...c, ready: names.includes(c.name) }));
+  names.filter((n) => !COURSES.some((c) => c.name === n)).forEach((n) => list.push({ name: n, blurb: '', ready: true }));
+  return list.filter((c) => c.ready || c.soon);
+}
+
+function renderCourses() {
+  const box = document.getElementById('vl-courses');
+  if (!box) return;
+  box.innerHTML = courseList().map((c) => {
+    const vids = all.filter((r) => r.course === c.name && r.kind === 'video');
+    const done = vids.filter((v) => watched.has(v.drive_id)).length;
+    const pct = vids.length ? Math.round(done / vids.length * 100) : 0;
+    if (!c.ready) {
+      return '<div class="vl-course-card soon" aria-disabled="true"><span class="vl-course-tag">Coming soon</span>' +
+        '<strong>' + esc(c.name) + '</strong><span class="vl-course-blurb">' + esc(c.blurb) + '</span></div>';
+    }
+    return '<button type="button" class="vl-course-card' + (c.name === course ? ' active' : '') + '" data-course="' + esc(c.name) + '">' +
+      '<span class="vl-course-tag">' + vids.length + ' lessons</span><strong>' + esc(c.name) + '</strong>' +
+      '<span class="vl-course-blurb">' + esc(c.blurb) + '</span>' +
+      '<span class="vl-course-bar"><span style="width:' + pct + '%"></span></span><span class="vl-course-pct">' + pct + '% opened</span></button>';
+  }).join('');
+}
+
+function chooseCourse(name) {
+  course = name;
+  localStorage.setItem(COURSE_KEY, name);
+  const url = new URL(location.href); url.searchParams.set('course', name); history.replaceState(null, '', url);
+  const rows = all.filter((r) => r.course === name);
+  lessons = rows.filter((r) => r.kind === 'video');
+  files = rows.filter((r) => r.kind === 'file');
+  document.getElementById('vl-course-name').textContent = name;
+  document.getElementById('vl-search').value = '';
+  const last = lessons.findIndex((l) => l.drive_id === localStorage.getItem(LAST_KEY + ':' + name));
+  current = last >= 0 ? last : 0;
+  renderList();
+  if (lessons.length) play(current, false);
+  else renderCourses();
 }
 
 function renderList(term = '') {
@@ -89,17 +140,17 @@ async function start() {
     return;
   }
   const { data, error } = await supabase.from('video_library')
-    .select('drive_id, module_no, module, kind, lesson_no, title, ext, grp')
+    .select('drive_id, course, module_no, module, kind, lesson_no, title, ext, grp')
     .order('module_no').order('lesson_no', { nullsFirst: false }).order('title');
   if (error) { root.innerHTML = '<p class="vl-message">Could not load the library: ' + esc(error.message) + '</p>'; return; }
-  lessons = data.filter((r) => r.kind === 'video');
-  files = data.filter((r) => r.kind === 'file');
-  if (!lessons.length) { root.innerHTML = '<p class="vl-message">No videos yet.</p>'; return; }
+  all = data;
+  if (!all.some((r) => r.kind === 'video')) { root.innerHTML = '<p class="vl-message">No videos yet.</p>'; return; }
 
   root.innerHTML =
+    '<div class="vl-courses" id="vl-courses"></div>' +
     '<div class="vl-layout">' +
       '<aside class="vl-side">' +
-        '<div class="vl-side-top"><p class="vl-course">Avine Foundation Modeling <span class="vl-progress" id="vl-progress"></span></p>' +
+        '<div class="vl-side-top"><p class="vl-course"><span id="vl-course-name"></span> <span class="vl-progress" id="vl-progress"></span></p>' +
         '<input type="search" class="vl-search" id="vl-search" placeholder="Search lessons…" aria-label="Search lessons"></div>' +
         '<div class="vl-list" id="vl-list"></div>' +
       '</aside>' +
@@ -111,10 +162,17 @@ async function start() {
       '</section>' +
     '</div>';
 
-  const last = lessons.findIndex((l) => l.drive_id === localStorage.getItem(LAST_KEY));
-  current = last >= 0 ? last : 0;
-  renderList();
-  play(current, false);
+  // One-time move of the old single-course "last lesson" into the per-course key.
+  const oldLast = localStorage.getItem(LAST_KEY);
+  if (oldLast && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, oldLast);
+  const ready = courseList().filter((c) => c.ready).map((c) => c.name);
+  const wanted = new URLSearchParams(location.search).get('course') || localStorage.getItem(COURSE_KEY);
+  chooseCourse(ready.includes(wanted) ? wanted : ready[0]);
+
+  document.getElementById('vl-courses').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-course]');
+    if (b && b.dataset.course !== course) chooseCourse(b.dataset.course);
+  });
 
   document.getElementById('vl-search').addEventListener('input', (e) => renderList(e.target.value));
   document.getElementById('vl-list').addEventListener('click', (e) => {
