@@ -46,7 +46,6 @@ const pageIntro = document.querySelector('.vl-sub');
 function renderShelf() {
   tracker = null;
   openShelf = null;
-  if (pageIntro) pageIntro.hidden = false;
   history.replaceState(null, '', location.pathname);
   const keys = Object.keys(SHELVES).filter((k) => rows.some((r) => r.shelf === k));
   root.innerHTML = '<div class="rl-stage"><div class="rl-shelf">' + keys.map((k) => {
@@ -59,6 +58,36 @@ function renderShelf() {
       '<span class="rl-front"><strong>' + esc(SHELVES[k].name) + '</strong><span>' + items.length + ' files · ' + sems + (sems === 1 ? ' group' : ' semesters') + '</span></span>' +
     '</button>';
   }).join('') + '</div></div>';
+}
+
+// Leaving a folder plays the opening in reverse: the files shrink away, the folder zooms back
+// in from the middle with its front open, closes, and glides back to its spot as the others fade in.
+function closeFolder() {
+  const key = openShelf;
+  const inside = root.querySelector('.rl-inside');
+  if (!inside || matchMedia('(prefers-reduced-motion: reduce)').matches) { renderShelf(); return; }
+  inside.classList.add('leaving');
+  setTimeout(() => {
+    renderShelf();
+    window.scrollTo({ top: 0 });
+    const shelf = root.querySelector('.rl-shelf');
+    const f = shelf && shelf.querySelector('[data-shelf="' + key + '"]');
+    if (!f) return;
+    const r = f.getBoundingClientRect(), box = shelf.getBoundingClientRect();
+    const midY = Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2;
+    f.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
+    f.style.setProperty('--ty', Math.round(midY - (r.top + r.height / 2)) + 'px');
+    shelf.classList.add('rl-still', 'focusing');
+    f.classList.add('opening', 'opened');
+    void shelf.offsetWidth;                 // apply the "fully opened" look instantly
+    shelf.classList.remove('rl-still');
+    requestAnimationFrame(() => {
+      f.classList.remove('opened');          // folder fades back in from the zoom
+      setTimeout(() => { f.classList.add('closing'); f.classList.remove('opening'); }, 320);   // front closes, glides home
+      setTimeout(() => shelf.classList.remove('focusing'), 620);                               // other folders return
+      setTimeout(() => f.classList.remove('closing'), 1300);
+    });
+  }, 260);
 }
 
 function card(r) {
@@ -93,7 +122,6 @@ let tracker = null;
 function openFolder(key, fromEl) {
   const go = () => {
     openShelf = key; semFilter = '';
-    if (pageIntro) pageIntro.hidden = true;
     history.replaceState(null, '', '?folder=' + key);
     root.innerHTML = '<div class="rl-inside rl-in-' + key + '" style="' + styleVars(key) + '">' +
       '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
@@ -111,7 +139,7 @@ function openFolder(key, fromEl) {
       }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
     }
     window.scrollTo({ top: 0 });
-    document.getElementById('rl-back').addEventListener('click', renderShelf);
+    document.getElementById('rl-back').addEventListener('click', closeFolder);
     document.getElementById('rl-search').addEventListener('input', (e) => renderInside(e.target.value));
     document.getElementById('rl-chips').addEventListener('click', (e) => {
       const b = e.target.closest('[data-sem]');

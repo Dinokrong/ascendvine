@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="theme.css">
   <style>
     .rl-page { max-width: 1180px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    html { scrollbar-gutter: stable; } /* page doesn't shift sideways when a folder is long enough to scroll */
     .vl-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
     .vl-head h1 { margin: 0; font-size: 2rem; letter-spacing: -.02em; }
     .vl-beta { border-radius: 999px; padding: .15rem .6rem; background: var(--orange-tint); color: var(--orange-deeper); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -74,6 +75,11 @@
 
     /* ---- Inside a folder ---- */
     .rl-inside { animation: rl-zoom .4s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 0; }
+    .rl-inside.leaving { animation: rl-zoom-out .26s ease-in forwards; }
+    @keyframes rl-zoom-out { to { transform: scale(.94) translateY(10px); opacity: 0; } }
+    .rl-still .rl-folder, .rl-still .rl-folder *, .rl-still::after { transition: none !important; }
+    .rl-folder.closing { z-index: 4; pointer-events: none; }
+    .rl-folder.closing .rl-paper { transition-delay: calc(.1s + var(--d)); }
     @keyframes rl-zoom { from { transform: scale(.94) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
     .rl-bar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .rl-backbtn { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .85rem; background: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
@@ -204,6 +210,6 @@
 
 
   <script src="app.js?v=37"></script>
-  <script type="module" src="js/resources.js?v=20"></script>
+  <script type="module" src="js/resources.js?v=21"></script>
 </body>
 </html>
