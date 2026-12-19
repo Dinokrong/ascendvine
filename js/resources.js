@@ -83,11 +83,12 @@ function closeFolder() {
     shelf.classList.remove('rl-still');
     requestAnimationFrame(() => requestAnimationFrame(() => {
       f.classList.add('landing'); f.classList.remove('opened');                                  // 1. zooms down into view
-      setTimeout(() => { f.classList.add('closing'); f.classList.remove('landing', 'opening'); }, 340); // 2. front closes, then 3. glides home
-      setTimeout(() => shelf.classList.remove('focusing'), 720);                                 //    while the other folders return
-      setTimeout(() => f.classList.remove('closing'), 1400);
+      // Every step overlaps the one before it, like stacked keyframes, so it's one continuous move.
+      setTimeout(() => { f.classList.add('closing'); f.classList.remove('landing', 'opening'); }, 120); // front closes + glides home
+      setTimeout(() => shelf.classList.remove('focusing'), 200);                                 // other folders return
+      setTimeout(() => f.classList.remove('closing'), 800);
     }));
-  }, 260);
+  }, 150);
 }
 
 function card(r) {
