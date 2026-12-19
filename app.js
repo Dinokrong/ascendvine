@@ -66,7 +66,7 @@
       }
 
       // Interview Practice beta: admins only, loaded only on the Question Bank.
-      if (has('admin') && page === 'questionbank.html') import('./js/interview.js?v=1').catch(function() {});
+      if (has('admin') && page === 'questionbank.html') import('./js/interview.js?v=2').catch(function() {});
 
       var navRight = document.querySelector('.nav-right');
       if (!navRight) return;
