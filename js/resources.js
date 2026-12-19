@@ -26,7 +26,9 @@ let semFilter = '';
 
 function img(id, ext) {
   // Drive's thumbnail; if it can't load, show a colored tile with the file type instead.
-  return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'rl-fallback ext-' +
+  // Once loaded, the holder takes the file's real shape (wide slides stay wide, tall pages stay tall).
+  return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" ' +
+    'onload="this.parentNode.style.aspectRatio=this.naturalWidth+\'/\'+this.naturalHeight" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'rl-fallback ext-' +
     esc(ext) + '\',textContent:\'' + esc(ext) + '\'}))">';
 }
 

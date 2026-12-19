@@ -18,10 +18,10 @@
 
     /* ---- Shelf (liquid glass) ---- */
     .rl-stage { position: relative; isolation: isolate; }
-    .rl-stage::before { content: ''; position: absolute; inset: 2rem -1rem -1rem; z-index: -1; filter: blur(40px); opacity: .55;
+    .rl-stage::before { content: ''; position: absolute; inset: 0 -1rem -1rem; z-index: -1; filter: blur(40px); opacity: .55;
       background: radial-gradient(28% 55% at 14% 62%, #f6b47a, transparent 70%), radial-gradient(26% 50% at 40% 58%, #9db7dd, transparent 70%),
                   radial-gradient(26% 50% at 64% 60%, #a9cdb2, transparent 70%), radial-gradient(26% 52% at 88% 60%, #cfb0cb, transparent 70%); }
-    .rl-shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2.2rem 1.8rem; padding: 9.5rem 1.75rem 0; }
+    .rl-shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2.2rem 1.8rem; padding: 2.75rem 1.75rem 0; }
     .rl-shelf::after { content: ''; grid-column: 1 / -1; height: 12px; margin: -2.2rem -1.75rem 0; border-radius: 999px;
       background: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,.35)); border: 1px solid rgba(255,255,255,.8);
       -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 16px 30px -14px rgba(40,30,20,.3), inset 0 1px 0 #fff; }
@@ -33,16 +33,15 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.05); }
     .rl-back::before { content: ''; position: absolute; left: 0; top: -13px; width: 40%; height: 18px; border-radius: 12px 14px 0 0;
       background: color-mix(in srgb, var(--fc) 30%, #fff); box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
-    /* papers: tucked behind the glass, top edges peeking out */
-    .rl-paper { position: absolute; z-index: 1; left: 50%; bottom: 16px; width: 42%; aspect-ratio: 3 / 4; margin-left: -21%; border-radius: 4px; overflow: hidden; background: #fff;
+    /* papers: kept in their own shape (wide slides stay wide), always behind the glass */
+    .rl-paper { position: absolute; z-index: 1; left: 50%; top: 10px; width: 62%; aspect-ratio: 16 / 9; margin-left: -31%; border-radius: 4px; overflow: hidden; background: #fff;
       box-shadow: 0 2px 8px rgba(40,25,10,.14); transform: translate(var(--x0, 0), 0) rotate(var(--r0, 0deg));
-      transition: transform .55s cubic-bezier(.18,1.25,.4,1), box-shadow .55s ease; transition-delay: var(--d, 0ms); }
-    .rl-paper img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-    .rl-paper.p1 { --x0: -16%; --r0: -4deg; --x1: -88%; --y1: -96px; --r1: -15deg; --d: 0ms; }
-    .rl-paper.p2 { --x0: 0%;   --r0: 1deg;  --x1: 0%;   --y1: -128px; --r1: 0deg; --d: 45ms; }
-    .rl-paper.p3 { --x0: 16%;  --r0: 5deg;  --x1: 88%;  --y1: -96px; --r1: 15deg; --d: 90ms; }
-    .rl-folder:hover .rl-paper, .rl-folder:focus-visible .rl-paper {
-      z-index: 3; transform: translate(var(--x1), var(--y1)) rotate(var(--r1)) scale(1.16); box-shadow: 0 18px 34px -8px rgba(40,25,10,.35); }
+      transition: transform .45s cubic-bezier(.2,.8,.2,1); transition-delay: var(--d, 0ms); }
+    .rl-paper img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .rl-paper.p1 { --x0: -12%; --r0: -3deg; --x1: -20%; --y1: -14px; --r1: -6deg; --d: 0ms; }
+    .rl-paper.p2 { --x0: 0%;   --r0: 0deg;  --x1: 0%;   --y1: -20px; --r1: 0deg; --d: 40ms; }
+    .rl-paper.p3 { --x0: 12%;  --r0: 3deg;  --x1: 20%;  --y1: -14px; --r1: 6deg; --d: 80ms; }
+    .rl-folder:hover .rl-paper, .rl-folder:focus-visible .rl-paper { transform: translate(var(--x1), var(--y1)) rotate(var(--r1)); }
     /* front: frosted liquid glass */
     .rl-front { position: absolute; z-index: 2; inset: 30px 0 0; overflow: hidden; border-radius: 16px 16px 18px 18px;
       background: linear-gradient(165deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.28) 55%, rgba(255,255,255,.42) 100%);
@@ -53,7 +52,7 @@
       display: flex; flex-direction: column; justify-content: flex-end; gap: .15rem; padding: .9rem 1.05rem; text-align: left; color: var(--text); }
     .rl-front::before { content: ''; position: absolute; inset: -40% -10% auto -10%; height: 85%; pointer-events: none; border-radius: 50%;
       background: radial-gradient(60% 60% at 30% 40%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%); transition: transform .6s ease; }
-    .rl-folder:hover .rl-front, .rl-folder:focus-visible .rl-front { transform: rotateX(-18deg); }
+    .rl-folder:hover .rl-front, .rl-folder:focus-visible .rl-front { transform: rotateX(-6deg); }
     .rl-folder:hover .rl-front::before { transform: translateX(18%); }
     .rl-front strong { position: relative; display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
     .rl-front strong::before { content: ''; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fc) 22%, transparent); }
@@ -125,6 +124,6 @@
 
 
   <script src="app.js?v=27"></script>
-  <script type="module" src="js/resources.js?v=4"></script>
+  <script type="module" src="js/resources.js?v=5"></script>
 </body>
 </html>
