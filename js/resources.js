@@ -167,14 +167,21 @@ async function showSpread(r, perRow) {
     const [lib, res] = await Promise.all([getPdfLib(), supabase.functions.invoke('resource-file', { body: { id: r.drive_id } })]);
     if (token !== spreadToken) return;
     if (res.error || !(res.data instanceof Blob)) throw res.error || new Error('No file');
-    const doc = await lib.getDocument({ data: new Uint8Array(await res.data.arrayBuffer()) }).promise;
-    if (token !== spreadToken) { doc.destroy(); return; }
-    if (openDoc) openDoc.doc.destroy();
-    openDoc = { id: r.drive_id, doc };
+    const task = lib.getDocument({ data: new Uint8Array(await res.data.arrayBuffer()) });
+    const doc = await task.promise;
+    if (token !== spreadToken) { closeDoc({ task }); return; }
+    closeDoc(openDoc);
+    openDoc = { id: r.drive_id, doc, task };
     layoutPages(doc, token);
   } catch {
     if (token === spreadToken) showDriveViewer(r); // fall back to Google's normal viewer
   }
+}
+
+// Close a loaded PDF and free its memory (never let a cleanup error block the next file).
+function closeDoc(d) {
+  if (!d) return;
+  try { const p = d.task ? d.task.destroy() : d.doc?.destroy?.(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ }
 }
 
 function layoutPages(doc, token) {
@@ -256,7 +263,7 @@ async function start() {
     spreadToken++;
     if (pageObserver) pageObserver.disconnect();
     spread.replaceChildren();
-    if (openDoc) { openDoc.doc.destroy(); openDoc = null; } // free the file from memory
+    closeDoc(openDoc); openDoc = null; // free the file from memory
     currentFile = null;
   });
   viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
