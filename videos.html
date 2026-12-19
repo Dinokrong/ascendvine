@@ -53,13 +53,24 @@
     .vl-lesson .vl-clip { margin-left: auto; color: var(--text-muted); font-size: .75rem; }
     .vl-lesson.watched .vl-no { color: #17803d; }
     /* ---------- Shelf of cassette tapes (one per course) ---------- */
-    .vl-stage { position: relative; isolation: isolate; }
-    .vl-stage::before { content: ''; position: absolute; inset: 0 -1rem -1rem; z-index: -1; filter: blur(40px); opacity: .55;
-      background: radial-gradient(45% 60% at 30% 60%, #e9e5df, transparent 70%), radial-gradient(45% 60% at 72% 60%, #e6e8ec, transparent 70%); }
-    .vl-shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 320px)); justify-content: start; gap: 2.4rem 2rem; padding: 1.75rem 1.75rem 0; }
-    .vl-shelf::after { content: ''; grid-column: 1 / -1; height: 12px; margin: -2.4rem -1.75rem 0; border-radius: 999px;
-      background: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,.35)); border: 1px solid rgba(255,255,255,.8);
-      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 16px 30px -14px rgba(40,30,20,.3), inset 0 1px 0 #fff; transition: opacity .3s ease; }
+    /* Dark wood bookshelf: frame, back panel, and one plank under each row (rows are 250px tall) */
+    .vl-stage { position: relative; isolation: isolate; padding: 16px 16px 20px; border-radius: 14px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 2px, transparent 2px 9px, rgba(0,0,0,.06) 9px 11px, transparent 11px 23px),
+        linear-gradient(180deg, #5a3722, #3d2415 55%, #2f1b10);
+      box-shadow: 0 24px 50px -20px rgba(40,20,5,.6), inset 0 1px 0 rgba(255,220,180,.18), inset 0 -3px 0 rgba(0,0,0,.35); }
+    .vl-stage::before { content: ''; position: absolute; left: 50%; top: 16px; width: 60%; height: 120px; transform: translateX(-50%); z-index: 1; pointer-events: none;
+      background: radial-gradient(50% 100% at 50% 0, rgba(255,196,120,.22), transparent 70%); }
+    .vl-shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fit, 300px); grid-auto-rows: 250px; align-items: end; justify-content: center; gap: 0 2.2rem; padding: 0 1.75rem; min-height: 250px; border-radius: 6px;
+      background:
+        repeating-linear-gradient(180deg, transparent 0 228px, #8a5531 228px 231px, #6b3f23 231px 244px, #3a2112 244px 246px, rgba(0,0,0,.55) 246px 250px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 120px),
+        linear-gradient(180deg, #24140b, #2e1a0e);
+      box-shadow: inset 0 14px 28px rgba(0,0,0,.65), inset 10px 0 18px -8px rgba(0,0,0,.6), inset -10px 0 18px -8px rgba(0,0,0,.6); }
+    .vl-shelf::after { content: none; }
+    .vl-shelf .vl-tape { width: 300px; margin-bottom: 22px; }
+    .vl-shelf .vl-tape-body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 6px 10px -4px rgba(0,0,0,.7); }
+    @media (max-width: 420px) { .vl-shelf { grid-template-columns: 1fr; padding: 0 .75rem; } .vl-shelf .vl-tape { width: 100%; } }
     .vl-tape { position: relative; display: block; width: 100%; aspect-ratio: 1.58; border: 0; padding: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left;
       transform-origin: 50% 100%; transition: opacity .3s ease, transform .5s cubic-bezier(.65,0,.35,1); }
     .vl-tape-body { position: absolute; inset: 0; border-radius: 12px; overflow: hidden;
@@ -156,6 +167,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=8"></script>
+  <script type="module" src="js/videos.js?v=9"></script>
 </body>
 </html>
