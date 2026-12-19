@@ -279,3 +279,24 @@ em, .home-left p em {
 .nav-beta { margin-left: .3rem; border-radius: 999px; padding: .05rem .4rem; background: var(--orange-tint); color: var(--orange-deeper); font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
 /* Keep Admin / Account / Sign Out on one line when the center has more links */
 .navbar .account-nav { flex-wrap: nowrap; white-space: nowrap; }
+
+/* ---------- One header for every main page ----------
+   Videos, Past Work, Question Bank, Study Guide and Leaderboard share the same column,
+   the same gap under the menu, and the same label + title, so switching pages doesn't make the title jump. */
+:root { --page-w: min(1120px, calc(100% - 3rem)); --page-top: 2.25rem; }
+.page-main {
+  width: var(--page-w) !important; max-width: none !important;
+  margin-left: auto !important; margin-right: auto !important;
+  padding-top: var(--page-top) !important; padding-left: 0 !important; padding-right: 0 !important;
+}
+header.page-head.page-main { padding-bottom: 1.75rem !important; }
+.page-main .page-eyebrow { display: inline-flex; margin: 0 !important; min-height: 1.2rem; font-size: .85rem !important; letter-spacing: .02em !important; text-transform: none !important; }
+.page-main .page-eyebrow::before { background: var(--orange, #D4882A); }
+.page-main .page-title {
+  display: block; margin: .6rem 0 0 !important;
+  font-size: clamp(2.6rem, 5vw, 3.6rem) !important; line-height: 1.02 !important;
+  letter-spacing: -0.04em !important; font-weight: 500 !important;
+}
+.page-main .page-title em { font-size: 1.08em; }
+@media (max-width: 700px) { :root { --page-w: calc(100% - 2.5rem); --page-top: 1.75rem; } }
+.page-main .page-eyebrow:empty { display: inline-flex !important; visibility: hidden; } /* keep its space while the count loads */
