@@ -119,14 +119,102 @@ function openFolder(key, fromEl) {
   } else go();
 }
 
+// ---------- Two-page view for PDFs ----------
+// The PDF comes through our admin-only pass-through (Supabase function "resource-file"; nothing is stored)
+// and is drawn in the browser with Mozilla's PDF.js (Apache-2.0), two pages side by side like an open book.
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/';
+const spread = document.getElementById('rl-spread');
+const modeBox = document.getElementById('rl-vmode');
+let pdfLib = null, openDoc = null, spreadToken = 0, pageObserver = null, currentFile = null;
+
+function getPdfLib() {
+  if (!pdfLib) pdfLib = import(PDFJS + 'pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return m; })
+    .catch((e) => { pdfLib = null; throw e; });
+  return pdfLib;
+}
+function setMode(n) { modeBox.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === String(n))); }
+
+function showDriveViewer(r) {
+  spreadToken++;
+  if (pageObserver) pageObserver.disconnect();
+  spread.hidden = true; spread.replaceChildren();
+  vframe.hidden = false; vframe.src = preview(r.drive_id);
+  setMode(1);
+}
+
+async function showSpread(r, perRow) {
+  const token = ++spreadToken;
+  setMode(perRow);
+  vframe.hidden = true; vframe.src = 'about:blank';
+  spread.hidden = false;
+  spread.classList.toggle('one', perRow === 1);
+  if (openDoc && openDoc.id === r.drive_id) { layoutPages(openDoc.doc, token); return; }
+  spread.innerHTML = '<p class="rl-msg">Loading pages…</p>';
+  try {
+    const [lib, res] = await Promise.all([getPdfLib(), supabase.functions.invoke('resource-file', { body: { id: r.drive_id } })]);
+    if (token !== spreadToken) return;
+    if (res.error || !(res.data instanceof Blob)) throw res.error || new Error('No file');
+    const doc = await lib.getDocument({ data: new Uint8Array(await res.data.arrayBuffer()) }).promise;
+    if (token !== spreadToken) { doc.destroy(); return; }
+    if (openDoc) openDoc.doc.destroy();
+    openDoc = { id: r.drive_id, doc };
+    layoutPages(doc, token);
+  } catch {
+    if (token === spreadToken) showDriveViewer(r); // fall back to Google's normal viewer
+  }
+}
+
+function layoutPages(doc, token) {
+  if (pageObserver) pageObserver.disconnect();
+  spread.replaceChildren();
+  for (let i = 1; i <= doc.numPages; i++) {
+    const box = document.createElement('div');
+    box.className = 'rl-pg'; box.dataset.page = i; box.style.aspectRatio = '8.5 / 11';
+    spread.appendChild(box);
+  }
+  spread.scrollTop = 0;
+  // Draw pages only as they come into view, so long files stay light.
+  pageObserver = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting && !en.target.dataset.done) { en.target.dataset.done = '1'; drawPage(doc, en.target, token); }
+  }), { root: spread, rootMargin: '800px 0px' });
+  spread.querySelectorAll('.rl-pg').forEach((b) => pageObserver.observe(b));
+}
+
+async function drawPage(doc, box, token) {
+  try {
+    const page = await doc.getPage(Number(box.dataset.page));
+    if (token !== spreadToken) return;
+    const base = page.getViewport({ scale: 1 });
+    box.style.aspectRatio = base.width + ' / ' + base.height;
+    const scale = Math.min(3, ((box.clientWidth || 500) * (window.devicePixelRatio || 1)) / base.width);
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas');
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if (token === spreadToken) box.replaceChildren(c);
+  } catch { /* leave the blank page */ }
+}
+
 function openFile(id) {
   const r = rows.find((x) => x.drive_id === id);
   if (!r) return;
+  currentFile = r;
   document.getElementById('rl-vtitle').textContent = r.title;
   document.getElementById('rl-vdl').href = download(id);
-  vframe.src = preview(id);
+  modeBox.hidden = r.ext !== 'pdf';
   viewer.showModal();
+  // Weekly market updates open as a two-page spread; other files use Google's viewer (switchable for PDFs).
+  if (r.ext === 'pdf' && r.shelf === 'weekly') showSpread(r, 2);
+  else showDriveViewer(r);
 }
+
+modeBox.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b || !currentFile) return;
+  if (b.dataset.mode === '2') showSpread(currentFile, 2);
+  else if (currentFile.shelf === 'weekly' || (openDoc && openDoc.id === currentFile.drive_id)) showSpread(currentFile, 1);
+  else showDriveViewer(currentFile);
+});
 
 async function start() {
   const user = await requireApprovedUser();
@@ -150,7 +238,14 @@ async function start() {
     if (c) openFile(c.dataset.id);
   });
   document.getElementById('rl-vclose').addEventListener('click', () => viewer.close());
-  viewer.addEventListener('close', () => { vframe.src = 'about:blank'; });
+  viewer.addEventListener('close', () => {
+    vframe.src = 'about:blank';
+    spreadToken++;
+    if (pageObserver) pageObserver.disconnect();
+    spread.replaceChildren();
+    if (openDoc) { openDoc.doc.destroy(); openDoc = null; } // free the file from memory
+    currentFile = null;
+  });
   viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
 
   const wanted = new URLSearchParams(location.search).get('folder');

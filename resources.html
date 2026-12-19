@@ -111,6 +111,17 @@
     .rl-vhead a, .rl-vhead button { border: 1px solid var(--border); border-radius: 9px; padding: .35rem .75rem; background: #fff; font: inherit; font-size: .85rem; cursor: pointer; color: var(--text); text-decoration: none; }
     /* Drive's viewer leaves wide grey margins; enlarge it and trim the sides so the page fills the width. Scrolling still works. */
     .rl-vbody { position: relative; flex: 1; overflow: hidden; background: #fff; }
+    /* Two-page view: pages drawn side by side, like an open book */
+    .rl-spread { position: absolute; inset: 0; overflow: auto; background: #e9e7e3; padding: 1rem; display: grid; gap: .8rem; align-content: start; justify-content: center;
+      /* each pair of pages fits the window height (letter pages are 8.5 × 11) */
+      grid-template-columns: repeat(2, minmax(0, min(calc((88vh - 6rem) * 0.773), calc(50% - .4rem)))); }
+    .rl-spread.one { grid-template-columns: minmax(0, 820px); justify-content: center; }
+    .rl-spread canvas { width: 100%; height: auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); display: block; }
+    .rl-spread .rl-pg { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+    .rl-spread .rl-msg { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 2rem; font-size: .9rem; }
+    .rl-vmode { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+    .rl-vhead .rl-vmode button { border: 0; border-radius: 0; padding: .35rem .65rem; }
+    .rl-vhead .rl-vmode button.on { background: var(--text); color: #fff; }
     .rl-vbody iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% / 1.32); border: 0; transform: scale(1.32); transform-origin: top center; }
     @media (max-width: 700px) { .rl-shelf { padding-top: 1.5rem; } .rl-search { margin-left: 0; width: 100%; } }
   </style>
@@ -133,12 +144,12 @@
     <div id="rl-root"><p class="vl-message">Loading…</p></div>
   </main>
   <dialog class="rl-viewer" id="rl-viewer" aria-labelledby="rl-vtitle">
-    <div class="rl-vhead"><strong id="rl-vtitle"></strong><a id="rl-vdl" href="#" rel="noopener noreferrer" download>Download ↓</a><button type="button" id="rl-vclose">Close</button></div>
-    <div class="rl-vbody"><iframe id="rl-vframe" title="File preview" referrerpolicy="no-referrer"></iframe></div>
+    <div class="rl-vhead"><strong id="rl-vtitle"></strong><span class="rl-vmode" id="rl-vmode" hidden><button type="button" data-mode="1">1 page</button><button type="button" data-mode="2">2 pages</button></span><a id="rl-vdl" href="#" rel="noopener noreferrer" download>Download ↓</a><button type="button" id="rl-vclose">Close</button></div>
+    <div class="rl-vbody"><iframe id="rl-vframe" title="File preview" referrerpolicy="no-referrer"></iframe><div class="rl-spread" id="rl-spread" hidden></div></div>
   </dialog>
 
 
   <script src="app.js?v=33"></script>
-  <script type="module" src="js/resources.js?v=11"></script>
+  <script type="module" src="js/resources.js?v=12"></script>
 </body>
 </html>
