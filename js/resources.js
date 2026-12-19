@@ -136,7 +136,8 @@ function openFolder(key, fromEl) {
 // ---------- Two-page view for PDFs ----------
 // The PDF comes through our admin-only pass-through (Supabase function "resource-file"; nothing is stored)
 // and is drawn in the browser with Mozilla's PDF.js (Apache-2.0), two pages side by side like an open book.
-const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/';
+// The 'legacy' build adds what Safari and older browsers are missing (the modern build fails there).
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/';
 const spread = document.getElementById('rl-spread');
 const modeBox = document.getElementById('rl-vmode');
 let pdfLib = null, openDoc = null, spreadToken = 0, pageObserver = null, currentFile = null;
@@ -203,7 +204,8 @@ async function showSpread(r, perRow) {
     closeDoc(openDoc);
     openDoc = { id: r.drive_id, doc, task };
     layoutPages(doc, token);
-  } catch {
+  } catch (e) {
+    console.warn('PDF viewer failed, using Google\'s viewer instead:', e);
     if (token === spreadToken) showDriveViewer(r); // fall back to Google's normal viewer
   }
 }
@@ -214,8 +216,11 @@ function closeDoc(d) {
   try { const p = d.task ? d.task.destroy() : d.doc?.destroy?.(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ }
 }
 
+// Safari keeps a small, hard cap on canvas memory: shrink old pages to 0×0 so it's handed back.
+function freeCanvases() { spread.querySelectorAll('canvas').forEach((c) => { c.width = 0; c.height = 0; }); }
 function layoutPages(doc, token) {
   if (pageObserver) pageObserver.disconnect();
+  freeCanvases();
   spread.replaceChildren();
   for (let i = 1; i <= doc.numPages; i++) {
     const box = document.createElement('div');
@@ -294,6 +299,7 @@ async function start() {
     vframe.src = 'about:blank';
     spreadToken++;
     if (pageObserver) pageObserver.disconnect();
+    freeCanvases();
     spread.replaceChildren();
     closeDoc(openDoc); openDoc = null; // free the file from memory
     currentFile = null;
