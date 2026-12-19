@@ -56,14 +56,21 @@
     .rl-folder:hover .rl-front::before { transform: translateX(18%); }
     .rl-front strong { position: relative; display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
     .rl-front span { position: relative; font-size: .76rem; color: #5f5a54; }
-    .rl-folder.opening { animation: rl-open .32s ease forwards; z-index: 4; }
-    @keyframes rl-open { to { transform: scale(1.2) translateY(-8px); opacity: 0; } }
+    /* Click: the other folders fade, the chosen one glides to the middle and zooms in,
+       then its glass front swings open and the files lift out, before the folder's contents appear. */
+    .rl-folder { transition: opacity .3s ease, transform .5s cubic-bezier(.65,0,.35,1); }
+    .rl-shelf.focusing .rl-folder:not(.opening) { opacity: 0; transform: scale(.92); pointer-events: none; }
+    .rl-shelf.focusing::after { opacity: 0; transition: opacity .3s ease; }
+    .rl-folder.opening { z-index: 4; pointer-events: none; transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.55); }
+    .rl-folder.opening .rl-front { transform: rotateX(-68deg); opacity: .35; transition: transform .42s cubic-bezier(.3,.7,.3,1) .45s, opacity .42s ease .45s; }
+    .rl-folder.opening .rl-paper { transform: translate(var(--x1), calc(var(--y1) - 22px)) rotate(var(--r1)); transition-delay: calc(.5s + var(--d)); }
+    .rl-folder.opened { transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.9); opacity: 0; transition: transform .28s ease-in, opacity .28s ease-in; }
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .rl-front { background: rgba(255,255,255,.88); } }
     @media (prefers-reduced-motion: reduce) { .rl-paper, .rl-front, .rl-front::before { transition: none; } }
 
     /* ---- Inside a folder ---- */
-    .rl-inside { animation: rl-zoom .38s cubic-bezier(.2,.8,.2,1); }
-    @keyframes rl-zoom { from { transform: scale(.55); opacity: 0; } to { transform: none; opacity: 1; } }
+    .rl-inside { animation: rl-zoom .4s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 0; }
+    @keyframes rl-zoom { from { transform: scale(.94) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
     .rl-bar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .rl-backbtn { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .85rem; background: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
     .rl-titles { display: flex; flex-direction: column; gap: .15rem; min-width: 0; flex: 1 1 320px; }
@@ -126,6 +133,6 @@
 
 
   <script src="app.js?v=29"></script>
-  <script type="module" src="js/resources.js?v=9"></script>
+  <script type="module" src="js/resources.js?v=10"></script>
 </body>
 </html>
