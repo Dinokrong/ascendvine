@@ -115,7 +115,7 @@
     .rl-spread { position: absolute; inset: 0; overflow: auto; background: #e9e7e3; padding: 1rem; display: grid; gap: .8rem; align-content: start; justify-content: center;
       /* each pair of pages fits the window height (letter pages are 8.5 × 11) */
       grid-template-columns: repeat(2, minmax(0, min(calc((88vh - 6rem) * 0.773), calc(50% - .4rem)))); }
-    .rl-spread.one { grid-template-columns: minmax(0, 820px); justify-content: center; }
+    .rl-spread.one { grid-template-columns: minmax(0, 1100px); justify-content: center; }
     .rl-spread canvas { width: 100%; height: auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); display: block; }
     .rl-spread .rl-pg { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
     .rl-spread .rl-msg { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 2rem; font-size: .9rem; }
@@ -204,6 +204,6 @@
 
 
   <script src="app.js?v=34"></script>
-  <script type="module" src="js/resources.js?v=16"></script>
+  <script type="module" src="js/resources.js?v=17"></script>
 </body>
 </html>

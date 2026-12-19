@@ -224,7 +224,8 @@ function openFile(id) {
   modeBox.hidden = r.ext !== 'pdf';
   viewer.showModal();
   // Weekly market updates open as a two-page spread; other files use Google's viewer (switchable for PDFs).
-  if (r.ext === 'pdf' && r.shelf === 'weekly') showSpread(r, 2);
+  // All PDFs are drawn by our own viewer (Google's embedded one often stays blank); other files use Google's.
+  if (r.ext === 'pdf') showSpread(r, r.shelf === 'weekly' ? 2 : 1);
   else showDriveViewer(r);
 }
 
@@ -232,8 +233,7 @@ modeBox.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
   if (!b || !currentFile) return;
   if (b.dataset.mode === '2') showSpread(currentFile, 2);
-  else if (currentFile.shelf === 'weekly' || (openDoc && openDoc.id === currentFile.drive_id)) showSpread(currentFile, 1);
-  else showDriveViewer(currentFile);
+  else showSpread(currentFile, 1);
 });
 
 async function start() {
