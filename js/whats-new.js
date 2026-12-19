@@ -6,7 +6,7 @@ const KEY = 'avine-whats-new-seen-' + RELEASE;
 
 const ITEMS = [
   ['Study Guides, rebuilt', 'Every guide now covers what you need for the questions in its topic, with a contents list at the top. New: Banking Fundamentals and Behavioral & Fit.'],
-  ['1,390 new questions', 'The Question Bank now has 3,200+ questions, including Capital Markets, LevFin, Real Estate, and Infrastructure.'],
+  ['1,300+ new questions', 'The Question Bank now has 3,100+ questions, including Capital Markets, LevFin, Real Estate, and Infrastructure.'],
   ['Add questions you were asked', 'Got asked something in a real interview? Click "+ Add question" in the Question Bank and tag the firm and round. If a similar question already exists, you can tag your interview on it instead.'],
   ['Bookmarks with notes', 'Press B (or tap the bookmark) to save a question. Find them under Account → My Bookmarks and add your own notes.'],
 ];
