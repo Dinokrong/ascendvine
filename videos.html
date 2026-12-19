@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <title>Avine — Video Library</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    .vl-page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    .vl-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .vl-head h1 { margin: 0; font-size: 2rem; letter-spacing: -.02em; }
+    .vl-beta { border-radius: 999px; padding: .15rem .6rem; background: var(--orange-tint); color: var(--orange-deeper); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .vl-sub { width: 100%; margin: .25rem 0 0; color: var(--text-muted); font-size: .95rem; }
+    .vl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
+    .vl-player { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #111; box-shadow: 0 10px 30px rgba(17,17,17,.12); }
+    .vl-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .vl-player .vl-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: .95rem; }
+    .vl-now { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: 1rem 0 .25rem; }
+    .vl-now h2 { flex: 1 1 auto; margin: 0; font-size: 1.35rem; line-height: 1.3; letter-spacing: -.01em; }
+    .vl-meta { color: var(--text-muted); font-size: .85rem; }
+    .vl-nav button { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .85rem; background: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
+    .vl-nav button:disabled { opacity: .4; cursor: default; }
+    .vl-files { margin-top: 1.1rem; border: 1px solid var(--border); border-radius: 16px; background: #fff; padding: 1rem 1.15rem; }
+    .vl-files h3 { margin: 0 0 .6rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .vl-files h3 + .vl-file-list { margin-bottom: .9rem; }
+    .vl-file-list { display: grid; gap: .4rem; }
+    .vl-file { display: flex; align-items: center; gap: .65rem; width: 100%; border: 1px solid #eee; border-radius: 10px; padding: .55rem .75rem; background: #fafafa; font: inherit; font-size: .92rem; text-align: left; cursor: pointer; color: var(--text); }
+    .vl-file:hover { border-color: var(--orange); background: #fffaf2; }
+    .vl-ext { flex: 0 0 auto; min-width: 2.6rem; border-radius: 6px; padding: .1rem .35rem; font-size: .68rem; font-weight: 700; text-align: center; text-transform: uppercase; }
+    .vl-ext.xlsx { background: #e7f5ec; color: #17803d; }
+    .vl-ext.pdf { background: #fdecec; color: #b42318; }
+    .vl-none { color: var(--text-muted); font-size: .9rem; margin: 0; }
+    .vl-side { position: sticky; top: 84px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: #fff; overflow: hidden; }
+    .vl-side-top { padding: .85rem; border-bottom: 1px solid var(--border); }
+    .vl-course { margin: 0 0 .55rem; font-size: .95rem; font-weight: 600; }
+    .vl-progress { color: var(--text-muted); font-size: .8rem; font-weight: 400; }
+    .vl-search { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: .55rem .75rem; font: inherit; font-size: .9rem; }
+    .vl-list { overflow-y: auto; padding: .35rem 0 .75rem; }
+    .vl-module > summary { display: flex; align-items: center; gap: .5rem; padding: .65rem .95rem; cursor: pointer; list-style: none; font-weight: 600; font-size: .92rem; }
+    .vl-module > summary::-webkit-details-marker { display: none; }
+    .vl-module > summary::before { content: '\25B8'; font-size: .85rem; transition: transform .15s ease; }
+    .vl-module[open] > summary::before { transform: rotate(90deg); }
+    .vl-module > summary span { margin-left: auto; color: var(--text-muted); font-size: .75rem; font-weight: 400; }
+    .vl-lesson { display: flex; align-items: flex-start; gap: .55rem; width: 100%; border: 0; border-left: 3px solid transparent; padding: .45rem .95rem .45rem 1.6rem; background: none; font: inherit; font-size: .86rem; line-height: 1.35; text-align: left; cursor: pointer; color: var(--text); }
+    .vl-lesson:hover { background: #fafafa; }
+    .vl-lesson.active { border-left-color: var(--orange); background: #fff7ec; font-weight: 600; }
+    .vl-lesson .vl-no { flex: 0 0 1.6rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .vl-lesson .vl-clip { margin-left: auto; color: var(--text-muted); font-size: .75rem; }
+    .vl-lesson.watched .vl-no { color: #17803d; }
+    .vl-viewer { width: min(1100px, 94vw); height: 88vh; margin: auto; inset: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; }
+    .vl-viewer::backdrop { background: rgba(0,0,0,.55); }
+    .vl-viewer-bar { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; border-bottom: 1px solid var(--border); background: #fff; }
+    .vl-viewer-bar strong { flex: 1; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vl-viewer-bar button { border: 1px solid var(--border); border-radius: 8px; padding: .35rem .8rem; background: #fff; font: inherit; cursor: pointer; }
+    .vl-viewer iframe { width: 100%; height: calc(100% - 50px); border: 0; }
+    .vl-message { border: 1px dashed var(--border); border-radius: 16px; padding: 3rem 1.5rem; text-align: center; color: var(--text-muted); background: #fff; }
+    @media (max-width: 900px) {
+      .vl-layout { grid-template-columns: 1fr; }
+      .vl-side { position: static; max-height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left"><a href="home.html" class="navbar-logo">Avine</a></div>
+    <div class="nav-center">
+      <a href="questionbank.html">Question Bank</a>
+      <a href="studyguide.html">Study Guide</a>
+    </div>
+    <div class="nav-right account-nav"><a href="profile.html">Profile</a></div>
+  </nav>
+
+  <main class="vl-page">
+    <div class="vl-head">
+      <h1>Video Library</h1><span class="vl-beta">Beta · Admins only</span>
+      <p class="vl-sub">Avine Foundation Modeling. Videos and files play here from Google Drive; they can't be downloaded.</p>
+    </div>
+    <div id="vl-root"><p class="vl-message">Loading…</p></div>
+  </main>
+
+  <dialog class="vl-viewer" id="vl-viewer" aria-label="File viewer">
+    <div class="vl-viewer-bar"><strong id="vl-viewer-title"></strong><button type="button" id="vl-viewer-close">Close</button></div>
+    <iframe id="vl-viewer-frame" title="File preview" referrerpolicy="no-referrer"></iframe>
+  </dialog>
+
+  <script src="app.js?v=25"></script>
+  <script type="module" src="js/videos.js?v=1"></script>
+</body>
+</html>

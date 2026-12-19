@@ -21,7 +21,7 @@
       // Study Guide, and their Profile.
       var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
-        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html'];
+        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html', 'videos.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -55,6 +55,11 @@
           link('leaderboard.html?board=quiz', 'Quiz Scores<small>Points from graded weekly quizzes</small>', page === 'leaderboard.html' && board === 'quiz'),
           link('leaderboard.html?board=practice', 'Study Time<small>Active time, streaks, and days active</small>', page === 'leaderboard.html' && board === 'practice')
         ]));
+      }
+      // Video Library: beta, admins only for now.
+      if (navCenter && has('admin') && !navCenter.querySelector('[href="videos.html"]')) {
+        navCenter.insertAdjacentHTML('beforeend', '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') +
+          '>Videos <span class="nav-beta">Beta</span></a>');
       }
 
       var navRight = document.querySelector('.nav-right');
