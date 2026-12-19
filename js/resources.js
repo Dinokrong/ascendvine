@@ -103,6 +103,7 @@ function openFolder(key, fromEl) {
       (key === 'pitches' ? '<div class="pt-layout"><div id="rl-files"></div><aside class="pt-panel" id="pt-panel" aria-live="polite"></aside></div>' : '<div id="rl-files"></div>') + '</div>';
     tracker = null;
     renderInside();
+    warmUp();
     if (key === 'pitches') {
       import('./pitch-tracker.js?v=4').then((m) => {
         if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
@@ -155,6 +156,36 @@ function showDriveViewer(r) {
   setMode(1);
 }
 
+// Downloaded PDFs are kept in memory for this visit only (last few files), so reopening is instant.
+// Hovering a file starts its download early, so it's usually ready by the time you click.
+const fileBytes = new Map();
+function fetchBytes(id) {
+  if (fileBytes.has(id)) { const p = fileBytes.get(id); fileBytes.delete(id); fileBytes.set(id, p); return p; }
+  const p = supabase.functions.invoke('resource-file', { body: { id } }).then(async (res) => {
+    if (res.error || !(res.data instanceof Blob)) throw res.error || new Error('No file');
+    return new Uint8Array(await res.data.arrayBuffer());
+  });
+  p.catch(() => fileBytes.delete(id));
+  fileBytes.set(id, p);
+  while (fileBytes.size > 4) fileBytes.delete(fileBytes.keys().next().value);
+  return p;
+}
+let hoverTimer = null;
+function prefetchOnHover(e) {
+  const c = e.target.closest && e.target.closest('.rl-card[data-id]');
+  clearTimeout(hoverTimer);
+  if (!c) return;
+  const r = rows.find((x) => x.drive_id === c.dataset.id);
+  if (r && r.ext === 'pdf' && !fileBytes.has(r.drive_id)) hoverTimer = setTimeout(() => { fetchBytes(r.drive_id); getPdfLib().catch(() => {}); }, 120);
+}
+// Opening a folder: load the PDF viewer and wake the file function in the background.
+let warmed = false;
+function warmUp() {
+  if (warmed) return; warmed = true;
+  const go = () => { getPdfLib().catch(() => {}); supabase.functions.invoke('resource-file', { body: { id: 'warmup' } }).catch(() => {}); };
+  (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(go);
+}
+
 async function showSpread(r, perRow) {
   const token = ++spreadToken;
   setMode(perRow);
@@ -164,10 +195,9 @@ async function showSpread(r, perRow) {
   if (openDoc && openDoc.id === r.drive_id) { layoutPages(openDoc.doc, token); return; }
   spread.innerHTML = '<p class="rl-msg">Loading pages…</p>';
   try {
-    const [lib, res] = await Promise.all([getPdfLib(), supabase.functions.invoke('resource-file', { body: { id: r.drive_id } })]);
+    const [lib, bytes] = await Promise.all([getPdfLib(), fetchBytes(r.drive_id)]);
     if (token !== spreadToken) return;
-    if (res.error || !(res.data instanceof Blob)) throw res.error || new Error('No file');
-    const task = lib.getDocument({ data: new Uint8Array(await res.data.arrayBuffer()) });
+    const task = lib.getDocument({ data: bytes.slice() }); // copy: the viewer takes ownership of what it's given
     const doc = await task.promise;
     if (token !== spreadToken) { closeDoc({ task }); return; }
     closeDoc(openDoc);
@@ -206,7 +236,7 @@ async function drawPage(doc, box, token) {
     if (token !== spreadToken) return;
     const base = page.getViewport({ scale: 1 });
     box.style.aspectRatio = base.width + ' / ' + base.height;
-    const scale = Math.min(3, ((box.clientWidth || 500) * (window.devicePixelRatio || 1)) / base.width);
+    const scale = Math.min(2, ((box.clientWidth || 500) * Math.min(2, window.devicePixelRatio || 1)) / base.width); // sharp enough, much faster than 3×
     const vp = page.getViewport({ scale });
     const c = document.createElement('canvas');
     c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
@@ -251,6 +281,8 @@ async function start() {
   rows = (data || []).filter((r) => SHELVES[r.shelf]);
   if (!rows.length) { root.innerHTML = '<p class="vl-message">No resources yet.</p>'; return; }
 
+  root.addEventListener('pointerover', prefetchOnHover);
+  root.addEventListener('focusin', prefetchOnHover);
   root.addEventListener('click', (e) => {
     const f = e.target.closest('.rl-folder');
     if (f) return openFolder(f.dataset.shelf, f);
