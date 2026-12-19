@@ -104,9 +104,18 @@ function openFolder(key, fromEl) {
       if (b) { semFilter = b.dataset.sem; renderInside(document.getElementById('rl-search').value); }
     });
   };
-  if (fromEl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const shelf = fromEl && fromEl.closest('.rl-shelf');
+  if (shelf && !shelf.classList.contains('focusing') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Glide the folder to the middle of what's on screen, zoom in, open it, then show its files.
+    const r = fromEl.getBoundingClientRect();
+    const box = shelf.getBoundingClientRect();
+    const midY = Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2;
+    fromEl.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
+    fromEl.style.setProperty('--ty', Math.round(midY - (r.top + r.height / 2)) + 'px');
+    shelf.classList.add('focusing');
     fromEl.classList.add('opening');
-    setTimeout(go, 280);
+    setTimeout(() => fromEl.classList.add('opened'), 1000);
+    setTimeout(go, 1240);
   } else go();
 }
 
