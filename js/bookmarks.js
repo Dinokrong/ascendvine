@@ -36,7 +36,7 @@ function render() {
       '<div class="bm-tags"><span class="bm-tag">' + esc(q.topic) + '</span><span class="bm-tag plain">' + esc(q.difficulty) + '</span>' +
         '<span class="bm-saved">Saved ' + when(row.created_at) + '</span></div>' +
       '<p class="bm-q">' + esc(q.question) + '</p>' +
-      '<p class="bm-a" hidden>' + esc(q.answer || 'No answer provided for this question.') + '</p>' +
+      '<p class="bm-a" hidden>' + (q.answerLoaded ? esc(q.answer || 'No answer provided for this question.') : '') + '</p>' +
       '<label class="bm-note-label" for="note-' + q.id + '">My notes <span class="bm-note-status" data-status></span></label>' +
       '<textarea class="bm-note" id="note-' + q.id + '" maxlength="4000" placeholder="Add your own notes: what you got wrong, how you\'d answer it, follow-ups to prepare…">' + esc(row.note) + '</textarea>' +
       '<div class="bm-actions">' +
@@ -77,6 +77,20 @@ list.addEventListener('click', async (event) => {
     const answer = item.querySelector('.bm-a');
     answer.hidden = !answer.hidden;
     button.textContent = answer.hidden ? 'Show answer' : 'Hide answer';
+    const q = rows.find((r) => r.question_bank.id === id)?.question_bank;
+    if (!answer.hidden && q && !q.answerLoaded) {
+      // Answers are fetched one at a time (counted toward the daily limit).
+      answer.textContent = 'Loading\u2026';
+      const { data, error } = await supabase.rpc('get_question_answer', { target_question: id });
+      if (error) {
+        answer.textContent = (error.message || '').includes('DAILY_LIMIT')
+          ? error.message.replace(/^.*DAILY_LIMIT:\s*/, '') : 'Couldn\u2019t load the answer. Try again.';
+        return;
+      }
+      q.answer = data?.[0]?.answer || '';
+      q.answerLoaded = true;
+      answer.textContent = q.answer || 'No answer provided for this question.';
+    }
     return;
   }
   const row = rows.find((r) => r.question_bank.id === id);
@@ -109,7 +123,7 @@ window.addEventListener('beforeunload', (event) => {
   if (!user) return;
   const { data, error } = await supabase
     .from('question_bookmarks')
-    .select('created_at, note, question_bank!inner(id, question, answer, topic, difficulty, active)')
+    .select('created_at, note, question_bank!inner(id, question, topic, difficulty, active)')
     .eq('question_bank.active', true)
     .order('created_at', { ascending: false })
     .limit(2000);

@@ -1,0 +1,12 @@
+-- (Dec 2026) Applied via migrations: question_embeddings, admin_meaning_duplicates,
+-- answer_daily_limit, embed_cleanup_and_alert_tweak, answer_column_lockdown.
+--
+-- Similar questions by meaning: question_bank.embedding (pgvector, 384 dims) filled by the
+-- similar-questions edge function with Supabase's built-in gte-small model (free, no outside AI).
+-- match_similar_questions(): closest active questions (service role only).
+-- admin_meaning_duplicates(): member-added questions with a close match (admins).
+--
+-- Copy protection: members can't read question_bank.answer directly. Answers come one at a
+-- time from get_question_answer(), which records each opened answer in answer_views and stops
+-- members after 400 different answers per day (New York time; admins unlimited).
+-- admin_answer_alerts(): members who hit the limit or opened 60+ answers within 10 minutes.
