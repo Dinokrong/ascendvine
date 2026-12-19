@@ -318,10 +318,10 @@
       const bank = [];
       for (let from = 0; ; from += 1000) {
         const page = await supabase.from('question_bank')
-          .select('id, question, topic, firms, source, is_contributed, created_at')
+          .select('id, question, topic, firms, source, submitted_by, created_at')
           .eq('active', true).order('id').range(from, from + 999);
         if (page.error) throw page.error;
-        bank.push(...page.data);
+        bank.push(...page.data.map(q => ({ ...q, is_contributed: !!q.submitted_by })));
         if (page.data.length < 1000) break;
       }
       const seen = await supabase.from('question_sightings').select('question_id');
@@ -599,6 +599,6 @@
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
   </script>
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

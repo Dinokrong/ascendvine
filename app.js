@@ -150,10 +150,17 @@
 
 // Questions come from the database only (signed-in, approved members). There is no public copy.
 // The database sends at most 1,000 rows per request, so all batches are requested at the same time.
+// "Contributed" = added by a member; "New" = added by a member in the last 21 days.
+function markLabels(q) {
+  q.is_contributed = !!q.submitted_by;
+  q.is_new = q.is_contributed && Date.now() - new Date(q.created_at).getTime() < 21 * 864e5;
+  return q;
+}
+
 function loadQuestionBank() {
   var PAGE = 1000;
   // Answers are not loaded here: each one is fetched when it's revealed (see loadAnswer).
-  var COLUMNS = 'id, question, topic, difficulty, type, firms, source, is_new, is_contributed';
+  var COLUMNS = 'id, question, topic, difficulty, type, firms, source, submitted_by, created_at';
   return import('./js/auth-client.js')
     .then(async function(auth) {
       function page(from, withCount) {
@@ -178,7 +185,7 @@ function loadQuestionBank() {
       });
       if (!questions.length) throw new Error('The question bank database is empty.');
       var byId = {};
-      questions.forEach(function(q) { q.reported = q.source; q.sightings = []; byId[q.id] = q; });
+      questions.forEach(function(q) { markLabels(q); q.reported = q.source; q.sightings = []; byId[q.id] = q; });
       try {
         var seen = await sightingsPromise;
         var rows = seen.error ? [] : seen.data;
@@ -1127,10 +1134,11 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var auth = await import('./js/auth-client.js');
     var maxId = QUESTIONS.reduce(function(m, q) { return Math.max(m, q.id || 0); }, 0);
     var result = await auth.supabase.from('question_bank')
-      .select('id, question, topic, difficulty, type, firms, source, is_new, is_contributed')
+      .select('id, question, topic, difficulty, type, firms, source, submitted_by, created_at')
       .eq('active', true).gt('id', maxId).order('id').limit(200);
     if (result.error || !result.data.length) return [];
     result.data.forEach(function(q) {
+      markLabels(q);
       q.reported = q.source;
       q.sightings = (q.firms && q.firms[0]) || q.source
         ? [{ question_id: q.id, firm: (q.firms && q.firms[0]) || null, details: q.source || null, created_at: new Date().toISOString() }] : [];
@@ -1153,8 +1161,9 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   async function showSavedQuestion(id) {
     var auth = await import('./js/auth-client.js');
     var saved = await auth.supabase.from('question_bank')
-      .select('id, question, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', id).maybeSingle();
+      .select('id, question, topic, difficulty, type, firms, source, submitted_by, created_at').eq('id', id).maybeSingle();
     if (!saved.data) return;
+    markLabels(saved.data);
     saved.data.reported = saved.data.source;
     // The database counts the person who added it as its first interview.
     saved.data.sightings = (saved.data.firms && saved.data.firms[0]) || saved.data.source
