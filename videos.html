@@ -73,7 +73,7 @@
         repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 120px),
         linear-gradient(180deg, #1f1109, #2e1a0e);
       box-shadow: inset 0 14px 28px rgba(0,0,0,.65), inset 10px 0 18px -8px rgba(0,0,0,.6), inset -10px 0 18px -8px rgba(0,0,0,.6); }
-    .vl-shelf .vl-tape { width: 100%; }
+    .vl-shelf .vl-tape { width: 100%; max-width: 270px; justify-self: center; }
     .vl-shelf .vl-tape-body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 6px 10px -4px rgba(0,0,0,.7); }
     .vl-stage.focusing .vl-tape:not(.opening):not(.closing) { opacity: 0; transform: scale(.92); pointer-events: none; }
     @media (max-width: 760px) { .vl-shelf { grid-template-columns: minmax(0, 1fr); } }
@@ -93,8 +93,8 @@
       background: repeating-linear-gradient(#fbf8f1 0 17px, #ece4d4 17px 18px) 0 2.1rem / 100% calc(100% - 2.1rem) no-repeat, #fbf8f1;
       box-shadow: 0 1px 2px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: .05rem; }
     .vl-tape-side { position: absolute; right: .6rem; top: .5rem; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tape); }
-    .vl-tape-label strong { font-size: .98rem; letter-spacing: -.01em; line-height: 1.15; padding-right: 3rem; color: #1d1d1f; }
-    .vl-tape-sub { font-size: .72rem; color: #6f675d; }
+    .vl-tape-label strong { font-size: .86rem; letter-spacing: -.01em; line-height: 1.15; padding-right: 2.4rem; color: #1d1d1f; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .vl-tape-sub { font-size: .68rem; color: #6f675d; }
     /* window with the two reels and the tape between them */
     .vl-tape-window { position: absolute; left: 24%; right: 24%; top: 44%; height: 21%; border-radius: 999px; background: #1c1a19;
       box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.55); display: flex; align-items: center; justify-content: space-between; padding: 0 5%; overflow: hidden; }
@@ -171,6 +171,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=10"></script>
+  <script type="module" src="js/videos.js?v=11"></script>
 </body>
 </html>
