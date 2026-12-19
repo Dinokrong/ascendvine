@@ -10,7 +10,7 @@ const COURSE_KEY = 'avine-vl-course';
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
   { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.' },
-  { name: 'Avine Advanced Modeling', blurb: 'Deeper modeling. Coming later.', soon: true },
+  { name: 'Avine Advanced Modeling', blurb: 'Balance sheet through leveraged buyouts.' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
