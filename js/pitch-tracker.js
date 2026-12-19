@@ -16,6 +16,7 @@ let byId = new Map();      // drive_id -> pitch
 let updated = null;
 let panel = null;
 let scope = { label: '', ids: null }; // semester chosen in the chips (null = all)
+let semOf = new Map();                // drive_id -> { name, order } from the folder
 let hoverId = null;
 const daily = new Map();   // symbol|date -> daily closes (loaded on hover)
 
@@ -126,6 +127,13 @@ function drawStock(box, p, pts) {
 }
 
 // ---------- panel ----------
+// Sticky panel: pin by the top when it fits on screen, otherwise by the bottom, so nothing is ever cut off.
+function fitSticky() {
+  if (!panel) return;
+  const h = panel.offsetHeight;
+  panel.style.top = Math.min(84, window.innerHeight - h - 16) + 'px';
+}
+window.addEventListener('resize', () => fitSticky());
 function statTiles(list) {
   return '<div class="pt-stats">' + list.map(([k, v, cls]) => '<div class="pt-stat"><span>' + esc(k) + '</span><strong class="' + (cls || '') + '">' + v + '</strong></div>').join('') + '</div>';
 }
@@ -137,6 +145,25 @@ function moversHtml(live) {
   return '<section class="pt-week"><h4 class="pt-sub">Since each pitch <span class="pt-key">' + up.length + ' up · ' + down.length + ' down</span></h4>' +
     '<div class="pt-cols"><div><h5>Winners</h5><ol>' + (up.slice(0, 5).map(row).join('') || '<li class="pt-none">None</li>') + '</ol></div>' +
     '<div><h5>Losers</h5><ol>' + (down.slice(0, 5).map(row).join('') || '<li class="pt-none">None</li>') + '</ol></div></div></section>';
+}
+
+function bySemesterHtml(live) {
+  const groups = new Map();
+  for (const p of live) {
+    const s = semOf.get(p.drive_id); if (!s) continue;
+    if (!groups.has(s.name)) groups.set(s.name, { ...s, list: [] });
+    groups.get(s.name).list.push({ p, r: pnl(p) });
+  }
+  if (!groups.size) return '';
+  const cell = (m) => m ? '<span data-id="' + esc(m.p.drive_id) + '"><b>' + esc(m.p.ticker) + '</b> <em class="' + tone(m.r) + '">' + pct(m.r, 0) + '</em></span>' : '<span>—</span>';
+  const rowsHtml = [...groups.values()].sort((a, b) => b.order - a.order).map((g) => {
+    const sorted = g.list.sort((a, b) => b.r - a.r);
+    const avg = sorted.reduce((t, m) => t + m.r, 0) / sorted.length;
+    const best = sorted[0], worst = sorted.length > 1 ? sorted.at(-1) : null;
+    return '<tr><th scope="row" data-sem="' + esc(g.name) + '">' + esc(g.name) + '</th><td class="' + tone(avg) + '">' + pct(avg, 0) + '</td><td>' + cell(best.r > 0 ? best : null) + '</td><td>' + cell(worst && worst.r < 0 ? worst : (!worst && best.r < 0 ? best : null)) + '</td></tr>';
+  }).join('');
+  return '<section class="pt-week"><h4 class="pt-sub">By semester <span class="pt-key">average · best · worst</span></h4>' +
+    '<table class="pt-sem"><thead><tr><th></th><th>Avg</th><th>Winner</th><th>Loser</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></section>';
 }
 
 function showPortfolio() {
@@ -155,8 +182,9 @@ function showPortfolio() {
       ['Best call', best ? esc(best.ticker) + ' ' + pct(pnl(best), 0) : '—', best ? tone(pnl(best)) : ''],
     ]) +
     '<h4 class="pt-sub">P&L by month <span class="pt-key"><i class="sw up"></i>month <i class="sw line"></i>total</span></h4><div class="pt-chart"></div>' +
-    moversHtml(live) + foot();
+    moversHtml(live) + (scope.ids ? '' : bySemesterHtml(live)) + foot();
   drawPortfolio(panel.querySelector('.pt-chart'));
+  fitSticky();
 }
 
 function foot() {
@@ -187,6 +215,7 @@ async function showStock(p) {
     (p.adj && Math.abs(p.adj - 1) > 0.02 ? '<p class="pt-note">Prices adjusted for splits and dividends since the pitch; the deck\'s target of $' + Number(p.target ?? 0).toFixed(2) + ' is shown on the same basis.</p>' : '') + foot();
   const box = panel.querySelector('.pt-chart');
   drawStock(box, p);
+  fitSticky();
   const key = p.symbol + '|' + e.d;
   if (!daily.has(key)) {
     const { data } = await supabase.rpc('pitch_daily', { sym: p.symbol, since: e.d });
@@ -232,7 +261,9 @@ export async function mountTracker(panelEl, filesEl) {
   panel.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
   panel.addEventListener('mouseleave', () => { if (hoverId && !panel.contains(document.activeElement)) showPortfolio(); });
   panel.addEventListener('click', (e) => {
-    const li = e.target.closest('li[data-id]');
+    const sem = e.target.closest('th[data-sem]');
+    if (sem && onPickSemester) { onPickSemester(sem.dataset.sem); return; }
+    const li = e.target.closest('li[data-id], span[data-id]');
     if (li && byId.has(li.dataset.id)) showStock(byId.get(li.dataset.id));
   });
   panel.addEventListener('submit', async (e) => {
@@ -249,6 +280,9 @@ export async function mountTracker(panelEl, filesEl) {
     showStock(byId.get(f.dataset.id));
   });
 }
+
+let onPickSemester = null;
+export function setSemesters(map, pick) { semOf = map; onPickSemester = pick; }
 
 // Called when a semester chip is picked: the panel then shows only that semester's pitches.
 export function setScope(label, ids) {
