@@ -547,14 +547,28 @@ function renderFeedback() {
     content.hidden = false;
   } else content.hidden = true;
 
-  if (wpm && wpm > 175) tips.push('You averaged ' + wpm + ' words per minute. Slow down a little, especially when walking through numbers.');
-  else if (wpm && wpm < 110) tips.push('You averaged ' + wpm + ' words per minute. Aim for a steadier 130–160 so the answer keeps momentum.');
-  if (fillers && talk > 0 && fillers / (talk / 60) > 4) tips.push('About ' + fillers + ' filler words. A short silent pause works better than “um” or “like”.');
+  // Delivery coaching: pace and filler words always get a line once we have a transcript.
+  const delivery = [];
+  if (wpm) {
+    if (wpm > 190) delivery.push('You’re going too fast (' + wpm + ' words per minute). Slow down noticeably, aim for about 140–160, and pause after each key number.');
+    else if (wpm > 170) delivery.push('You’re going a little too fast (' + wpm + ' words per minute). Ease off slightly, especially when walking through numbers.');
+    else if (wpm < 100) delivery.push('You’re going too slow (' + wpm + ' words per minute). Pick up the pace to around 130–150 so the answer keeps momentum.');
+    else if (wpm < 120) delivery.push('You’re going a little too slow (' + wpm + ' words per minute). Speed up slightly, to around 130–150.');
+    else delivery.push('Good pace: ' + wpm + ' words per minute is in the comfortable 120–170 range.');
+  }
+  if (fillers != null && words) {
+    const perMin = talk > 0 ? fillers / (talk / 60) : 0;
+    if (perMin > 6) delivery.push('Lots of filler words (about ' + fillers + '). Replace “um”, “like” and “you know” with a short silent pause; it sounds more confident.');
+    else if (perMin > 3) delivery.push('A few filler words (about ' + fillers + '). Try pausing silently instead of saying “um” or “like”.');
+    else delivery.push('Very few filler words. Nice and clean.');
+  }
   if (result.pauses >= 3) tips.push(result.pauses + ' pauses longer than ' + LONG_PAUSE_S + ' seconds. Outline your answer in your head first (for example, three steps) so you know what comes next.');
   if (result.firstSpeech != null && result.firstSpeech > 5) tips.push('You took ' + result.firstSpeech.toFixed(0) + ' seconds to start. In a live interview, open with a one-line summary while you collect your thoughts.');
   if (result.firstSpeech == null) tips.push('We didn’t hear any speech. Check that the right microphone is selected, or type your answer in the transcript box.');
-  $('iv-improve').hidden = !tips.length;
-  $('iv-tips').innerHTML = tips.slice(0, 3).map((t) => '<li>' + esc(t) + '</li>').join('');
+  const all = delivery.concat(tips.slice(0, 2));
+  if (result.firstSpeech != null) all.push('Go back and rewatch your video above. Check your facial expression, eye contact with the camera, and posture. Do you look calm and engaged?');
+  $('iv-improve').hidden = !all.length;
+  $('iv-tips').innerHTML = all.map((t) => '<li>' + esc(t) + '</li>').join('');
 }
 
 // ---------- Open / close ----------
