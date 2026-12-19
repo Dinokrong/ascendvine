@@ -1,6 +1,6 @@
-// Video Library (beta, admins only): each course's lessons play from Google Drive's viewer; worksheets and PDFs download on click.
+// Video Library (all approved accounts): each course's lessons play from Google Drive's viewer; worksheets and PDFs download on click.
 // The list of lessons lives in the database (video_library), readable by admins only.
-import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
+import { supabase, requireApprovedUser } from './auth-client.js';
 
 const root = document.getElementById('vl-root');
 const WATCHED_KEY = 'avine-vl-watched';
@@ -9,7 +9,7 @@ const COURSE_KEY = 'avine-vl-course';
 // Courses in display order. A "soon" course shows as a locked card until its videos are added
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
-  { name: 'Avine Foundation Modeling', blurb: 'Stocks, valuation, and building a model from scratch.' },
+  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.' },
   { name: 'Avine Advanced Modeling', blurb: 'Deeper modeling. Coming later.', soon: true },
 ];
 
@@ -133,11 +133,6 @@ function renderList(term = '') {
 async function start() {
   const user = await requireApprovedUser();
   if (!user) return;
-  const roles = (await getMyMemberships()).map((m) => m.role);
-  if (!roles.includes('admin')) {
-    root.innerHTML = '<p class="vl-message">The Video Library is in beta and only open to admins for now.</p>';
-    return;
-  }
   const { data, error } = await supabase.from('video_library')
     .select('drive_id, course, module_no, module, kind, lesson_no, title, ext, grp')
     .order('module_no').order('lesson_no', { nullsFirst: false }).order('title');
@@ -162,6 +157,10 @@ async function start() {
     '</div>';
 
   // One-time move of the old single-course "last lesson" into the per-course key.
+  // Course was renamed: keep each person's "last lesson" under the new name.
+  const renamed = localStorage.getItem(LAST_KEY + ':Avine Foundation Modeling');
+  if (renamed && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, renamed);
+  if (localStorage.getItem(COURSE_KEY) === 'Avine Foundation Modeling') localStorage.setItem(COURSE_KEY, COURSES[0].name);
   const oldLast = localStorage.getItem(LAST_KEY);
   if (oldLast && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, oldLast);
   const ready = courseList().filter((c) => c.ready).map((c) => c.name);
