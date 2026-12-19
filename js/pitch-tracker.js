@@ -14,6 +14,7 @@ const NS = 'http://www.w3.org/2000/svg';
 let pitches = [];          // all pitches from the database
 let byId = new Map();      // drive_id -> pitch
 let updated = null;
+let canEdit = false;        // only admins can type a missing pitch-day price
 let panel = null;
 let scope = { label: '', ids: null }; // semester chosen in the chips (null = all)
 let semOf = new Map();                // drive_id -> { name, order } from the folder
@@ -200,7 +201,7 @@ async function showStock(p) {
     const why = !p.symbol || p.direction === 'none' ? (p.target_note || 'No free price data for this one.')
       : 'The free price feed has no history from the pitch day.';
     panel.innerHTML = head + '<p class="pt-empty">' + esc(why) + '</p>' +
-      (p.symbol && p.direction !== 'none' && !e ? '<form class="pt-fix" data-id="' + esc(p.drive_id) + '"><label>Price on pitch day ($) <input type="number" step="0.01" min="0" required></label><button type="submit">Save</button></form>' : '') + foot();
+      (canEdit && p.symbol && p.direction !== 'none' && !e ? '<form class="pt-fix" data-id="' + esc(p.drive_id) + '"><label>Price on pitch day ($) <input type="number" step="0.01" min="0" required></label><button type="submit">Save</button></form>' : '') + foot();
     return;
   }
   const r = pnl(p);
@@ -242,7 +243,7 @@ export async function mountTracker(panelEl, filesEl) {
   panel.innerHTML = '<p class="pt-empty">Loading P&L…</p>';
   const { data, error } = await supabase.rpc('pitch_dashboard');
   if (error || !data) { panel.innerHTML = '<p class="pt-empty">Could not load prices.</p>'; return; }
-  pitches = data.pitches || []; updated = data.updated;
+  pitches = data.pitches || []; updated = data.updated; canEdit = !!data.can_edit;
   byId = new Map(pitches.map((p) => [p.drive_id, p]));
   decorate(filesEl);
   showPortfolio();

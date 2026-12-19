@@ -104,7 +104,7 @@ function openFolder(key, fromEl) {
     tracker = null;
     renderInside();
     if (key === 'pitches') {
-      import('./pitch-tracker.js?v=3').then((m) => {
+      import('./pitch-tracker.js?v=4').then((m) => {
         if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
         tracker = m; m.setSemesters(new Map(rows.filter((r) => r.shelf === 'pitches').map((r) => [r.drive_id, { name: r.semester, order: r.semester_order }])), (s) => { semFilter = s; renderInside(document.getElementById('rl-search')?.value || ''); window.scrollTo({ top: 0, behavior: 'smooth' }); }); m.setScope(semFilter, semFilter ? rows.filter((r) => r.shelf === 'pitches' && r.semester === semFilter).map((r) => r.drive_id) : null); m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
       }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
@@ -240,8 +240,8 @@ async function start() {
   const user = await requireApprovedUser();
   if (!user) return;
   const roles = (await getMyMemberships()).map((m) => m.role);
-  if (!roles.includes('admin')) {
-    root.innerHTML = '<p class="vl-message">AIG Resources is in beta and only open to admins for now.</p>';
+  if (!roles.some((r) => r === 'admin' || r === 'president' || r === 'senior')) {
+    root.innerHTML = '<p class="vl-message">AIG Resources is open to seniors and presidents.</p>';
     return;
   }
   const { data, error } = await supabase.from('resource_library')
