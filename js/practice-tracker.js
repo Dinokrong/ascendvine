@@ -1,9 +1,9 @@
 // Reports active Question Bank time for the practice leaderboard.
 // The page only says "still here and in use"; the database measures the time
-// between reports and credits at most 60 seconds per report.
+// between reports and credits at most 120 seconds per report.
 import { supabase } from './auth-client.js';
 
-const HEARTBEAT_MS = 30000;
+const HEARTBEAT_MS = 60000;
 const IDLE_AFTER_MS = 60000;
 
 let lastInteraction = Date.now();

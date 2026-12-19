@@ -169,8 +169,24 @@ function loadQuestionBank() {
   var PAGE = 1000;
   // Answers are not loaded here: each one is fetched when it's revealed (see loadAnswer).
   var COLUMNS = 'id, question, topic, difficulty, type, firms, source, submitted_by, created_at';
+  var CACHE_KEY = 'avine-qb-cache-v1';
   return import('./js/auth-client.js')
     .then(async function(auth) {
+      // One tiny request says whether anything changed since this device last downloaded the bank.
+      var version = null;
+      try {
+        var v = await auth.supabase.rpc('question_bank_version');
+        if (!v.error && v.data) version = v.data;
+      } catch (ignore) {}
+      if (version) {
+        try {
+          var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && cached.version === version && cached.questions && cached.questions.length) {
+            cached.questions.forEach(markLabels);
+            return { questions: cached.questions, fromDatabase: true };
+          }
+        } catch (ignore) {}
+      }
       function page(from, withCount) {
         return auth.supabase.from('question_bank')
           .select(COLUMNS, withCount ? { count: 'exact' } : undefined)
@@ -205,6 +221,10 @@ function loadQuestionBank() {
         }
         rows.forEach(function(row) { if (byId[row.question_id]) byId[row.question_id].sightings.push(row); });
       } catch (ignore) {}
+      if (version) {
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ version: version, questions: questions })); }
+        catch (ignore) { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} }
+      }
       return { questions: questions, fromDatabase: true };
     });
 }
