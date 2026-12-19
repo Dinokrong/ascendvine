@@ -161,7 +161,7 @@
     }
 
     function roleLabel(role) {
-      return { admin: 'Admin', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[role] || role || '';
+      return { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[role] || role || '';
     }
 
     function formatDays(days) {
@@ -276,6 +276,6 @@
       showError(error.message || 'Unable to load standings.');
     }
   </script>
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

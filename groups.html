@@ -174,7 +174,7 @@
             (members.length ? members.map(item =>
               '<div class="group-person' + (item.profile.id === currentUser.id ? ' current-user' : '') + '">' +
                 '<div><strong>' + esc(nameOf(item.profile)) + '</strong><span>' + esc(item.profile.email) + '</span></div>' +
-                '<span class="role-pill">' + esc({ admin: 'Admin', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[item.role] || 'Member') + '</span>' +
+                '<span class="role-pill">' + esc({ admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[item.role] || 'Member') + '</span>' +
               '</div>'
             ).join('') : '<p class="admin-empty">No members assigned yet.</p>') +
           '</div>' +
@@ -258,6 +258,6 @@
       showError(error.message || 'Unable to load groups.');
     }
   </script>
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

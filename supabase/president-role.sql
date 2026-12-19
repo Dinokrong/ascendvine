@@ -1,0 +1,8 @@
+-- (Dec 2026) President role. Applied via migration "president_role".
+-- Order: Admin > President > Senior > VP > Associate > Analyst > General.
+-- * is_semester_manager(semester): Admin or President in that semester. Group tools (create/rename/delete groups,
+--   move members, set a group's Senior, group photos) now use it, so Presidents can manage groups.
+-- * Only Admins change roles, approve/delete accounts, edit profiles, and add or remove Presidents.
+-- * president_hand_over(semester, new_president): a President passes the role on; they become a Senior.
+-- * Presidents can see member names (profiles) to arrange groups.
+-- New semesters already carry everyone's role over ("Copy everyone's roles"), including Presidents.
