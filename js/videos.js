@@ -9,8 +9,8 @@ const COURSE_KEY = 'avine-vl-course';
 // Courses in display order. A "soon" course shows as a locked card until its videos are added
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
-  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.' },
-  { name: 'Avine Advanced Modeling', blurb: 'Balance sheet through leveraged buyouts.' },
+  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1' },
+  { name: 'Avine Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,11 +140,87 @@ async function start() {
   all = data;
   if (!all.some((r) => r.kind === 'video')) { root.innerHTML = '<p class="vl-message">No videos yet.</p>'; return; }
 
+  // One-time move of the old single-course "last lesson" into the per-course key.
+  // Course was renamed: keep each person's "last lesson" under the new name.
+  const renamed = localStorage.getItem(LAST_KEY + ':Avine Foundation Modeling');
+  if (renamed && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, renamed);
+  if (localStorage.getItem(COURSE_KEY) === 'Avine Foundation Modeling') localStorage.setItem(COURSE_KEY, COURSES[0].name);
+  const oldLast = localStorage.getItem(LAST_KEY);
+  if (oldLast && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, oldLast);
+  const ready = courseList().filter((c) => c.ready).map((c) => c.name);
+  const wanted = new URLSearchParams(location.search).get('course');
+  if (wanted && ready.includes(wanted)) openCourse(wanted); else renderShelf();
+}
+
+// ---------- The shelf: each course is a cassette tape ----------
+// The tape on the reels shows progress: it winds from the left reel to the right one as you watch.
+function cassette(c) {
+  const vids = all.filter((r) => r.course === c.name && r.kind === 'video');
+  const done = vids.filter((v) => watched.has(v.drive_id)).length;
+  const p = vids.length ? done / vids.length : 0;
+  const reels = '<span class="vl-reel" style="--t:' + (1 - p).toFixed(2) + '"></span><span class="vl-reel" style="--t:' + p.toFixed(2) + '"></span>';
+  const inner = '<span class="vl-tape-body">' +
+      '<span class="vl-tape-label"><span class="vl-tape-side">' + esc(c.label || 'Side A') + '</span><strong>' + esc(c.name) + '</strong>' +
+        '<span class="vl-tape-sub">' + (c.ready ? vids.length + ' lessons · ' + Math.round(p * 100) + '% watched' : 'Coming soon') + '</span></span>' +
+      '<span class="vl-tape-window">' + reels + '<span class="vl-tape-band"></span></span>' +
+      '<span class="vl-tape-foot"></span>' +
+    '</span>';
+  const style = ' style="--tape:' + (c.ready ? (c.color || '#3a3f4b') : '#b9b4ad') + '"';
+  return c.ready
+    ? '<button type="button" class="vl-tape" data-course="' + esc(c.name) + '"' + style + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + inner + '</button>'
+    : '<div class="vl-tape soon"' + style + ' aria-disabled="true">' + inner + '</div>';
+}
+function renderShelf() {
+  course = null;
+  const url = new URL(location.href); url.searchParams.delete('course'); history.replaceState(null, '', url);
+  root.innerHTML = '<div class="vl-stage"><div class="vl-shelf">' + courseList().map(cassette).join('') + '</div></div>';
+}
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Same moves as the Past Work folders: the tape glides to the middle, spins up and zooms in, then the course opens.
+function openCourse(name, fromEl) {
+  const go = () => { buildCourseView(); chooseCourse(name); window.scrollTo({ top: 0 }); };
+  const shelf = fromEl && fromEl.closest('.vl-shelf');
+  if (!shelf || calm()) { go(); return; }
+  const r = fromEl.getBoundingClientRect(), box = shelf.getBoundingClientRect();
+  fromEl.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
+  fromEl.style.setProperty('--ty', Math.round(Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2 - (r.top + r.height / 2)) + 'px');
+  shelf.classList.add('focusing');
+  fromEl.classList.add('opening');
+  setTimeout(() => fromEl.classList.add('opened'), 620);
+  setTimeout(go, 820);
+}
+function closeCourse() {
+  const name = course;
+  const view = root.querySelector('.vl-layout');
+  if (!view || calm()) { renderShelf(); return; }
+  view.classList.add('leaving');
+  setTimeout(() => {
+    renderShelf();
+    window.scrollTo({ top: 0 });
+    const shelf = root.querySelector('.vl-shelf');
+    const t = [...shelf.querySelectorAll('[data-course]')].find((x) => x.dataset.course === name);
+    if (!t) return;
+    const r = t.getBoundingClientRect(), box = shelf.getBoundingClientRect();
+    t.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
+    t.style.setProperty('--ty', Math.round(Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2 - (r.top + r.height / 2)) + 'px');
+    shelf.classList.add('still', 'focusing');
+    t.classList.add('opening', 'opened');
+    void shelf.offsetWidth;
+    shelf.classList.remove('still');
+    setTimeout(() => {
+      t.classList.add('landing'); t.classList.remove('opened');                                  // zooms back down
+      setTimeout(() => { t.classList.add('closing'); t.classList.remove('landing', 'opening'); }, 120); // glides home
+      setTimeout(() => shelf.classList.remove('focusing'), 200);                                 // other tapes return
+      setTimeout(() => t.classList.remove('closing'), 800);
+    }, 16);
+  }, 150);
+}
+
+function buildCourseView() {
   root.innerHTML =
-    '<div class="vl-courses" id="vl-courses"></div>' +
-    '<div class="vl-layout">' +
+        '<div class="vl-layout">' +
       '<aside class="vl-side">' +
-        '<div class="vl-side-top"><p class="vl-course"><span id="vl-course-name"></span> <span class="vl-progress" id="vl-progress"></span></p>' +
+        '<div class="vl-side-top"><button type="button" class="vl-backbtn" id="vl-back">← Shelf</button><p class="vl-course"><span id="vl-course-name"></span> <span class="vl-progress" id="vl-progress"></span></p>' +
         '<input type="search" class="vl-search" id="vl-search" placeholder="Search lessons…" aria-label="Search lessons"></div>' +
         '<div class="vl-list" id="vl-list"></div>' +
       '</aside>' +
@@ -156,22 +232,7 @@ async function start() {
       '</section>' +
     '</div>';
 
-  // One-time move of the old single-course "last lesson" into the per-course key.
-  // Course was renamed: keep each person's "last lesson" under the new name.
-  const renamed = localStorage.getItem(LAST_KEY + ':Avine Foundation Modeling');
-  if (renamed && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, renamed);
-  if (localStorage.getItem(COURSE_KEY) === 'Avine Foundation Modeling') localStorage.setItem(COURSE_KEY, COURSES[0].name);
-  const oldLast = localStorage.getItem(LAST_KEY);
-  if (oldLast && !localStorage.getItem(LAST_KEY + ':' + COURSES[0].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[0].name, oldLast);
-  const ready = courseList().filter((c) => c.ready).map((c) => c.name);
-  const wanted = new URLSearchParams(location.search).get('course') || localStorage.getItem(COURSE_KEY);
-  chooseCourse(ready.includes(wanted) ? wanted : ready[0]);
-
-  document.getElementById('vl-courses').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-course]');
-    if (b && b.dataset.course !== course) chooseCourse(b.dataset.course);
-  });
-
+  document.getElementById('vl-back').addEventListener('click', closeCourse);
   document.getElementById('vl-search').addEventListener('input', (e) => renderList(e.target.value));
   document.getElementById('vl-list').addEventListener('click', (e) => {
     const b = e.target.closest('.vl-lesson');
@@ -181,6 +242,11 @@ async function start() {
   document.getElementById('vl-next').addEventListener('click', () => play(current + 1, false));
 }
 
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('.vl-shelf [data-course]');
+  if (t && !t.closest('.focusing')) openCourse(t.dataset.course, t);
+});
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player')) e.preventDefault(); });
 
 start().catch(() => { root.innerHTML = '<p class="vl-message">Could not load the library. Please refresh.</p>'; });
