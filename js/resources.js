@@ -1,0 +1,146 @@
+// AIG Resources (beta, admins only): a bookshelf of folders built from the club's Drive.
+// Only names, folders and Drive IDs are stored (resource_library, admins only). Files open in Google Drive's viewer.
+import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
+
+const root = document.getElementById('rl-root');
+const viewer = document.getElementById('rl-viewer');
+const vframe = document.getElementById('rl-vframe');
+
+// Folder colors and names, in shelf order.
+const SHELVES = {
+  pitches:   { name: 'Stock Pitches',          blurb: 'Final pitches by semester', c: '#E07A2E', l: '#F0A262', d: '#B85F1E' },
+  midterms:  { name: 'Midterm Presentations',  blurb: 'Industry deep dives',       c: '#3F6FB5', l: '#6D95D1', d: '#2E5390' },
+  weekly:    { name: 'Weekly Market Updates',  blurb: 'Week-by-week news decks',   c: '#2F8F6A', l: '#5DB38F', d: '#22704F' },
+  templates: { name: 'Templates & Guides',     blurb: 'Resume, guides, samples',   c: '#8A5CB8', l: '#AE86D6', d: '#6B4393' },
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const enc = encodeURIComponent;
+const thumb = (id) => 'https://drive.google.com/thumbnail?id=' + enc(id) + '&sz=w480';
+const preview = (id) => 'https://drive.google.com/file/d/' + enc(id) + '/preview';
+const download = (id) => 'https://drive.google.com/uc?export=download&id=' + enc(id);
+
+let rows = [];
+let openShelf = null;
+let semFilter = '';
+
+function img(id, ext) {
+  // Drive's thumbnail; if it can't load, show a colored tile with the file type instead.
+  return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'rl-fallback ext-' +
+    esc(ext) + '\',textContent:\'' + esc(ext) + '\'}))">';
+}
+
+function styleVars(key) {
+  const s = SHELVES[key];
+  return '--fc:' + s.c + ';--fc-light:' + s.l + ';--fc-dark:' + s.d;
+}
+
+function newest(list) {
+  return [...list].sort((a, b) => (b.semester_order - a.semester_order) || String(b.file_date).localeCompare(String(a.file_date)));
+}
+
+function renderShelf() {
+  openShelf = null;
+  history.replaceState(null, '', location.pathname);
+  const keys = Object.keys(SHELVES).filter((k) => rows.some((r) => r.shelf === k));
+  root.innerHTML = '<div class="rl-shelf">' + keys.map((k) => {
+    const items = rows.filter((r) => r.shelf === k);
+    const peek = newest(items.filter((r) => r.ext === 'pdf' || r.ext === 'pptx')).slice(0, 3);
+    const sems = new Set(items.map((r) => r.semester)).size;
+    return '<button type="button" class="rl-folder" data-shelf="' + k + '" style="' + styleVars(k) + '" aria-label="Open ' + esc(SHELVES[k].name) + '">' +
+      '<span class="rl-back"></span>' +
+      peek.map((p) => '<span class="rl-paper">' + img(p.drive_id, p.ext) + '</span>').join('') +
+      '<span class="rl-front"><strong>' + esc(SHELVES[k].name) + '</strong><span>' + items.length + ' files · ' + sems + (sems === 1 ? ' group' : ' semesters') + '</span></span>' +
+    '</button>';
+  }).join('') + '</div>';
+}
+
+function card(r) {
+  return '<button type="button" class="rl-card" data-id="' + esc(r.drive_id) + '">' +
+    '<span class="rl-thumb">' + img(r.drive_id, r.ext) + '<span class="rl-ext ext-' + esc(r.ext) + '">' + esc(r.ext) + '</span></span>' +
+    '<span class="rl-name">' + esc(r.title) + '</span></button>';
+}
+
+function renderInside(term = '') {
+  const t = term.trim().toLowerCase();
+  const items = rows.filter((r) => r.shelf === openShelf);
+  const sems = [...new Map(newest(items).map((r) => [r.semester, r.semester_order])).keys()];
+  const shown = items.filter((r) => (!semFilter || r.semester === semFilter) && (!t || r.title.toLowerCase().includes(t) || r.semester.toLowerCase().includes(t)));
+  document.getElementById('rl-chips').innerHTML =
+    '<button type="button" class="rl-chip' + (semFilter ? '' : ' on') + '" data-sem="">All</button>' +
+    sems.map((s) => '<button type="button" class="rl-chip' + (s === semFilter ? ' on' : '') + '" data-sem="' + esc(s) + '">' + esc(s) + '</button>').join('');
+  const body = sems.filter((s) => shown.some((r) => r.semester === s)).map((s) => {
+    const inSem = shown.filter((r) => r.semester === s);
+    const groups = [...new Set(inSem.map((r) => r.grp || ''))].sort().reverse();
+    return '<h3 class="rl-sem">' + esc(s) + ' · ' + inSem.length + '</h3>' + groups.map((g) => {
+      const list = inSem.filter((r) => (r.grp || '') === g).sort((a, b) => a.title.localeCompare(b.title));
+      return (g ? '<p class="rl-grp">' + esc(g) + '</p>' : '') + '<div class="rl-grid">' + list.map(card).join('') + '</div>';
+    }).join('');
+  }).join('');
+  document.getElementById('rl-files').innerHTML = body || '<p class="vl-message">Nothing matches.</p>';
+}
+
+function openFolder(key, fromEl) {
+  const go = () => {
+    openShelf = key; semFilter = '';
+    history.replaceState(null, '', '?folder=' + key);
+    root.innerHTML = '<div class="rl-inside" style="' + styleVars(key) + '">' +
+      '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
+      '<h2><span class="rl-dot"></span>' + esc(SHELVES[key].name) + '</h2>' +
+      '<input type="search" class="rl-search" id="rl-search" placeholder="Search this folder…" aria-label="Search this folder"></div>' +
+      '<div class="rl-chips" id="rl-chips"></div><div id="rl-files"></div></div>';
+    renderInside();
+    window.scrollTo({ top: 0 });
+    document.getElementById('rl-back').addEventListener('click', renderShelf);
+    document.getElementById('rl-search').addEventListener('input', (e) => renderInside(e.target.value));
+    document.getElementById('rl-chips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sem]');
+      if (b) { semFilter = b.dataset.sem; renderInside(document.getElementById('rl-search').value); }
+    });
+  };
+  if (fromEl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    fromEl.classList.add('opening');
+    setTimeout(go, 280);
+  } else go();
+}
+
+function openFile(id) {
+  const r = rows.find((x) => x.drive_id === id);
+  if (!r) return;
+  document.getElementById('rl-vtitle').textContent = r.title;
+  document.getElementById('rl-vdl').href = download(id);
+  vframe.src = preview(id);
+  viewer.showModal();
+}
+
+async function start() {
+  const user = await requireApprovedUser();
+  if (!user) return;
+  const roles = (await getMyMemberships()).map((m) => m.role);
+  if (!roles.includes('admin')) {
+    root.innerHTML = '<p class="vl-message">AIG Resources is in beta and only open to admins for now.</p>';
+    return;
+  }
+  const { data, error } = await supabase.from('resource_library')
+    .select('drive_id, shelf, shelf_order, semester_order, semester, grp, title, ext, file_date')
+    .order('shelf_order').order('semester_order', { ascending: false }).order('title');
+  if (error) { root.innerHTML = '<p class="vl-message">Could not load resources: ' + esc(error.message) + '</p>'; return; }
+  rows = (data || []).filter((r) => SHELVES[r.shelf]);
+  if (!rows.length) { root.innerHTML = '<p class="vl-message">No resources yet.</p>'; return; }
+
+  root.addEventListener('click', (e) => {
+    const f = e.target.closest('.rl-folder');
+    if (f) return openFolder(f.dataset.shelf, f);
+    const c = e.target.closest('.rl-card');
+    if (c) openFile(c.dataset.id);
+  });
+  document.getElementById('rl-vclose').addEventListener('click', () => viewer.close());
+  viewer.addEventListener('close', () => { vframe.src = 'about:blank'; });
+  viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
+
+  const wanted = new URLSearchParams(location.search).get('folder');
+  if (wanted && SHELVES[wanted] && rows.some((r) => r.shelf === wanted)) openFolder(wanted);
+  else renderShelf();
+}
+
+start().catch(() => { root.innerHTML = '<p class="vl-message">Could not load resources. Please refresh.</p>'; });

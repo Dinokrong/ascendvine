@@ -21,7 +21,7 @@
       // Study Guide, and their Profile.
       var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
-        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html', 'videos.html'];
+        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html', 'videos.html', 'resources.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -56,11 +56,13 @@
           link('leaderboard.html?board=practice', 'Study Time<small>Active time, streaks, and days active</small>', page === 'leaderboard.html' && board === 'practice')
         ]));
       }
-      // Video Library: beta, admins only for now.
+      // Video Library and AIG Resources: beta, admins only for now. They sit at the start of the menu.
       if (navCenter && has('admin') && !navCenter.querySelector('[href="videos.html"]')) {
-        navCenter.insertAdjacentHTML('afterbegin', '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') +
-          '>Videos <span class="nav-beta" style="margin-left:.3rem;border-radius:999px;padding:.05rem .4rem;background:#F5EDE0;color:#9A6022;' +
-          'font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle">Beta</span></a>');
+        var beta = '<span class="nav-beta" style="margin-left:.3rem;border-radius:999px;padding:.05rem .4rem;background:#F5EDE0;color:#9A6022;' +
+          'font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle">Beta</span>';
+        navCenter.insertAdjacentHTML('afterbegin',
+          '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos ' + beta + '</a>' +
+          '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Resources ' + beta + '</a>');
       }
 
       var navRight = document.querySelector('.nav-right');
