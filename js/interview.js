@@ -185,6 +185,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   dialog.iv::backdrop { background: rgba(20,18,15,.38); }
   .iv-in { padding: 1.1rem 1.3rem 1.3rem; display: flex; flex-direction: column; gap: .85rem; }
   .iv-head { display: flex; align-items: center; gap: .5rem; }
+  .iv-private { margin: .45rem 0 .2rem; padding: .45rem .65rem; border-radius: 8px; background: #eef6f0; color: #1f5f3a; font-size: .8rem; line-height: 1.4; }
   .iv-badge { border: 1px solid var(--border); border-radius: 999px; padding: .15rem .6rem; font-size: .72rem; color: var(--text-muted); }
   .iv-x { margin-left: auto; border: 0; background: none; font-size: 1.5rem; line-height: 1; color: var(--text-muted); cursor: pointer; padding: .1rem .35rem; }
   .iv-q { margin: 0; font-size: 1.12rem; line-height: 1.45; font-weight: 500; }
@@ -259,6 +260,7 @@ dlg.setAttribute('aria-labelledby', 'iv-q');
 dlg.innerHTML = `<div class="iv-in">
   <div class="iv-head"><span class="iv-badge" id="iv-topic"></span><span class="iv-pill">Beta</span>
     <button type="button" class="iv-x" id="iv-close" aria-label="Close">×</button></div>
+  <p class="iv-private" role="note"><b>Private:</b> this video is only visible to you. It isn't saved or uploaded anywhere — not on this device, not on our servers — and it's erased as soon as you close this window.</p>
   <p class="iv-q" id="iv-q"></p>
   <div class="iv-stage">
     <video id="iv-live" muted playsinline autoplay></video>

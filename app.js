@@ -62,11 +62,11 @@
           'font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle">Beta</span>';
         navCenter.insertAdjacentHTML('afterbegin',
           '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos</a>' +
-          (has('admin') ? '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Resources ' + beta + '</a>' : ''));
+          ((has('admin') || has('president') || has('senior')) ? '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Resources ' + beta + '</a>' : ''));
       }
 
       // Interview Practice beta: admins only, loaded only on the Question Bank.
-      if (has('admin') && page === 'questionbank.html') import('./js/interview.js?v=5').catch(function() {});
+      if (page === 'questionbank.html') import('./js/interview.js?v=6').catch(function() {});
 
       var navRight = document.querySelector('.nav-right');
       if (!navRight) return;
