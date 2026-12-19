@@ -58,8 +58,9 @@
       }
       // Video Library: beta, admins only for now.
       if (navCenter && has('admin') && !navCenter.querySelector('[href="videos.html"]')) {
-        navCenter.insertAdjacentHTML('beforeend', '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') +
-          '>Videos <span class="nav-beta">Beta</span></a>');
+        navCenter.insertAdjacentHTML('afterbegin', '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') +
+          '>Videos <span class="nav-beta" style="margin-left:.3rem;border-radius:999px;padding:.05rem .4rem;background:#F5EDE0;color:#9A6022;' +
+          'font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle">Beta</span></a>');
       }
 
       var navRight = document.querySelector('.nav-right');
