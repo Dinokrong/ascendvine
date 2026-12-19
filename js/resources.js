@@ -43,7 +43,7 @@ function renderShelf() {
   openShelf = null;
   history.replaceState(null, '', location.pathname);
   const keys = Object.keys(SHELVES).filter((k) => rows.some((r) => r.shelf === k));
-  root.innerHTML = '<div class="rl-shelf">' + keys.map((k) => {
+  root.innerHTML = '<div class="rl-stage"><div class="rl-shelf">' + keys.map((k) => {
     const items = rows.filter((r) => r.shelf === k);
     const peek = newest(items.filter((r) => r.ext === 'pdf' || r.ext === 'pptx')).slice(0, 3);
     const sems = new Set(items.map((r) => r.semester)).size;
@@ -52,7 +52,7 @@ function renderShelf() {
       peek.map((p, i) => '<span class="rl-paper p' + (i + 1) + '">' + img(p.drive_id, p.ext) + '</span>').join('') +
       '<span class="rl-front"><strong>' + esc(SHELVES[k].name) + '</strong><span>' + items.length + ' files · ' + sems + (sems === 1 ? ' group' : ' semesters') + '</span></span>' +
     '</button>';
-  }).join('') + '</div>';
+  }).join('') + '</div></div>';
 }
 
 function card(r) {

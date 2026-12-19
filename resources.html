@@ -16,39 +16,52 @@
     .vl-sub { width: 100%; margin: .25rem 0 0; color: var(--text-muted); font-size: .95rem; }
     .vl-message { border: 1px dashed var(--border); border-radius: 16px; padding: 3rem 1.5rem; text-align: center; color: var(--text-muted); background: #fff; }
 
-    /* ---- Shelf ---- */
+    /* ---- Shelf (liquid glass) ---- */
+    .rl-stage { position: relative; isolation: isolate; }
+    .rl-stage::before { content: ''; position: absolute; inset: 2rem -1rem -1rem; z-index: -1; filter: blur(40px); opacity: .55;
+      background: radial-gradient(28% 55% at 14% 62%, #f6b47a, transparent 70%), radial-gradient(26% 50% at 40% 58%, #9db7dd, transparent 70%),
+                  radial-gradient(26% 50% at 64% 60%, #a9cdb2, transparent 70%), radial-gradient(26% 52% at 88% 60%, #cfb0cb, transparent 70%); }
     .rl-shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2.2rem 1.8rem; padding: 9.5rem 1.75rem 0; }
-    .rl-shelf::after { content: ''; grid-column: 1 / -1; height: 10px; margin: -2.2rem -1.75rem 0; border-radius: 999px;
-      background: linear-gradient(#efe8dd, #e2d8c9); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 14px 24px -10px rgba(60,40,15,.25); }
+    .rl-shelf::after { content: ''; grid-column: 1 / -1; height: 12px; margin: -2.2rem -1.75rem 0; border-radius: 999px;
+      background: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,.35)); border: 1px solid rgba(255,255,255,.8);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 16px 30px -14px rgba(40,30,20,.3), inset 0 1px 0 #fff; }
     .rl-folder { position: relative; height: 156px; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; color: var(--text); perspective: 900px; }
-    .rl-folder:focus-visible { outline: 2px solid var(--fc); outline-offset: 8px; border-radius: 16px; }
-    /* back of the folder, with its tab */
-    .rl-back { position: absolute; inset: 0; z-index: 0; border-radius: 4px 14px 14px 14px; background: linear-gradient(#e4d9c8, #d9ccb8); }
-    .rl-back::before { content: ''; position: absolute; left: 0; top: -12px; width: 40%; height: 16px; border-radius: 10px 12px 0 0; background: #e4d9c8; }
-    .rl-back::after { content: ''; position: absolute; left: 14px; top: -6px; width: 22px; height: 4px; border-radius: 99px; background: var(--fc); }
-    /* papers: tucked in, top edges peeking out */
-    .rl-paper { position: absolute; z-index: 1; left: 50%; bottom: 18px; width: 42%; aspect-ratio: 3 / 4; margin-left: -21%; border-radius: 3px; overflow: hidden; background: #fff;
-      box-shadow: 0 2px 6px rgba(40,25,10,.12); transform: translate(var(--x0, 0), 0) rotate(var(--r0, 0deg));
-      transition: transform .5s cubic-bezier(.18,1.25,.4,1), box-shadow .5s ease; transition-delay: var(--d, 0ms); }
+    .rl-folder:focus-visible { outline: 2px solid var(--fc); outline-offset: 8px; border-radius: 18px; }
+    /* back: softly tinted glass with a tab */
+    .rl-back { position: absolute; inset: 0; z-index: 0; border-radius: 6px 18px 18px 18px;
+      background: linear-gradient(160deg, color-mix(in srgb, var(--fc) 30%, #fff), color-mix(in srgb, var(--fc) 55%, #fff));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.05); }
+    .rl-back::before { content: ''; position: absolute; left: 0; top: -13px; width: 40%; height: 18px; border-radius: 12px 14px 0 0;
+      background: color-mix(in srgb, var(--fc) 30%, #fff); box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+    /* papers: tucked behind the glass, top edges peeking out */
+    .rl-paper { position: absolute; z-index: 1; left: 50%; bottom: 16px; width: 42%; aspect-ratio: 3 / 4; margin-left: -21%; border-radius: 4px; overflow: hidden; background: #fff;
+      box-shadow: 0 2px 8px rgba(40,25,10,.14); transform: translate(var(--x0, 0), 0) rotate(var(--r0, 0deg));
+      transition: transform .55s cubic-bezier(.18,1.25,.4,1), box-shadow .55s ease; transition-delay: var(--d, 0ms); }
     .rl-paper img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-    .rl-paper.p1 { --x0: -14%; --r0: -3deg; --x1: -88%; --y1: -96px; --r1: -15deg; --d: 0ms; }
+    .rl-paper.p1 { --x0: -16%; --r0: -4deg; --x1: -88%; --y1: -96px; --r1: -15deg; --d: 0ms; }
     .rl-paper.p2 { --x0: 0%;   --r0: 1deg;  --x1: 0%;   --y1: -128px; --r1: 0deg; --d: 45ms; }
-    .rl-paper.p3 { --x0: 14%;  --r0: 4deg;  --x1: 88%;  --y1: -96px; --r1: 15deg; --d: 90ms; }
+    .rl-paper.p3 { --x0: 16%;  --r0: 5deg;  --x1: 88%;  --y1: -96px; --r1: 15deg; --d: 90ms; }
     .rl-folder:hover .rl-paper, .rl-folder:focus-visible .rl-paper {
-      z-index: 3; transform: translate(var(--x1), var(--y1)) rotate(var(--r1)) scale(1.16);
-      box-shadow: 0 18px 34px -8px rgba(40,25,10,.35); }
-    /* front of the folder */
-    .rl-front { position: absolute; z-index: 2; inset: 30px 0 0; border-radius: 12px 12px 14px 14px;
-      background: linear-gradient(175deg, #fdfaf5 0%, #f3ece1 100%); border: 1px solid rgba(80,55,25,.08);
-      box-shadow: 0 1px 0 #fff inset, 0 10px 22px -10px rgba(60,40,15,.28); transform-origin: bottom; transition: transform .45s cubic-bezier(.2,.8,.2,1);
+      z-index: 3; transform: translate(var(--x1), var(--y1)) rotate(var(--r1)) scale(1.16); box-shadow: 0 18px 34px -8px rgba(40,25,10,.35); }
+    /* front: frosted liquid glass */
+    .rl-front { position: absolute; z-index: 2; inset: 30px 0 0; overflow: hidden; border-radius: 16px 16px 18px 18px;
+      background: linear-gradient(165deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.28) 55%, rgba(255,255,255,.42) 100%);
+      -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -10px 20px -12px rgba(255,255,255,.7), 0 16px 32px -14px rgba(40,30,20,.35);
+      transform-origin: bottom; transition: transform .45s cubic-bezier(.2,.8,.2,1);
       display: flex; flex-direction: column; justify-content: flex-end; gap: .15rem; padding: .9rem 1.05rem; text-align: left; color: var(--text); }
+    .rl-front::before { content: ''; position: absolute; inset: -40% -10% auto -10%; height: 85%; pointer-events: none; border-radius: 50%;
+      background: radial-gradient(60% 60% at 30% 40%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%); transition: transform .6s ease; }
     .rl-folder:hover .rl-front, .rl-folder:focus-visible .rl-front { transform: rotateX(-18deg); }
-    .rl-front strong { display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
-    .rl-front strong::before { content: ''; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--fc); }
-    .rl-front span { padding-left: 1.05rem; font-size: .76rem; color: var(--text-muted); }
+    .rl-folder:hover .rl-front::before { transform: translateX(18%); }
+    .rl-front strong { position: relative; display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
+    .rl-front strong::before { content: ''; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fc) 22%, transparent); }
+    .rl-front span { position: relative; padding-left: 1.05rem; font-size: .76rem; color: #5f5a54; }
     .rl-folder.opening { animation: rl-open .32s ease forwards; z-index: 4; }
     @keyframes rl-open { to { transform: scale(1.2) translateY(-8px); opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .rl-paper, .rl-front { transition: none; } }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .rl-front { background: rgba(255,255,255,.88); } }
+    @media (prefers-reduced-motion: reduce) { .rl-paper, .rl-front, .rl-front::before { transition: none; } }
 
     /* ---- Inside a folder ---- */
     .rl-inside { animation: rl-zoom .38s cubic-bezier(.2,.8,.2,1); }
@@ -112,6 +125,6 @@
 
 
   <script src="app.js?v=27"></script>
-  <script type="module" src="js/resources.js?v=3"></script>
+  <script type="module" src="js/resources.js?v=4"></script>
 </body>
 </html>
