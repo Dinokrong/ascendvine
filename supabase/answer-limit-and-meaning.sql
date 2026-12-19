@@ -10,3 +10,8 @@
 -- time from get_question_answer(), which records each opened answer in answer_views and stops
 -- members after 400 different answers per day (New York time; admins unlimited).
 -- admin_answer_alerts(): members who hit the limit or opened 60+ answers within 10 minutes.
+
+-- (Dec 2026) Faster loading: migration "bank_version_and_slower_heartbeat".
+-- question_bank_version(): a short "has anything changed?" code; the Question Bank reuses the copy saved
+-- on the device when it matches. A trigger keeps updated_at current on real edits.
+-- record_practice_heartbeat now credits up to 120s per report (the page reports every 60s).

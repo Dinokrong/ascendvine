@@ -100,11 +100,23 @@ export async function sendPasswordReset(email) {
 }
 
 export async function signOut() {
+  // Forget the Question Bank copy saved on this device (matters on shared computers).
+  try { localStorage.removeItem('avine-qb-cache-v1'); } catch (ignore) {}
   if (supabase) await supabase.auth.signOut();
   window.location.replace('index.html');
 }
 
-export async function getVerifiedUser() {
+// The checks below are asked many times per page; each is done once per page load and reused.
+let verifiedUserPromise = null;
+let approvedUserPromise = null;
+let membershipsPromise = null;
+
+export function getVerifiedUser() {
+  if (!verifiedUserPromise) verifiedUserPromise = loadVerifiedUser();
+  return verifiedUserPromise;
+}
+
+async function loadVerifiedUser() {
   if (!isSupabaseConfigured || !supabase) return null;
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
@@ -112,7 +124,12 @@ export async function getVerifiedUser() {
   return data.user;
 }
 
-export async function requireApprovedUser() {
+export function requireApprovedUser() {
+  if (!approvedUserPromise) approvedUserPromise = loadApprovedUser();
+  return approvedUserPromise;
+}
+
+async function loadApprovedUser() {
   const user = await getVerifiedUser();
   if (!user) {
     const destination = isSupabaseConfigured ? 'index.html' : 'index.html?setup=1';
@@ -173,7 +190,14 @@ export async function updateMyProfile(values) {
   return data;
 }
 
-export async function getMyMemberships() {
+export function getMyMemberships() {
+  if (!membershipsPromise) {
+    membershipsPromise = loadMemberships().catch((error) => { membershipsPromise = null; throw error; });
+  }
+  return membershipsPromise;
+}
+
+async function loadMemberships() {
   const user = await requireApprovedUser();
   if (!user) return [];
 

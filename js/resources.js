@@ -8,10 +8,10 @@ const vframe = document.getElementById('rl-vframe');
 
 // Folder colors and names, in shelf order.
 const SHELVES = {
-  pitches:   { name: 'Stock Pitches',         c: '#D9772B' },
-  midterms:  { name: 'Midterm Presentations', c: '#5F7FA8' },
-  weekly:    { name: 'Weekly Market Updates', c: '#6F9478' },
-  templates: { name: 'Templates & Guides',    c: '#9B7493' },
+  pitches:   { name: 'Stock Pitches' },
+  midterms:  { name: 'Midterm Presentations' },
+  weekly:    { name: 'Weekly Market Updates' },
+  templates: { name: 'Templates & Guides' },
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +34,7 @@ function img(id, ext) {
 
 function styleVars(key) {
   const s = SHELVES[key];
-  return '--fc:' + s.c;
+  return '--fc:#8f8a84';
 }
 
 function newest(list) {
@@ -88,7 +88,7 @@ function openFolder(key, fromEl) {
     history.replaceState(null, '', '?folder=' + key);
     root.innerHTML = '<div class="rl-inside" style="' + styleVars(key) + '">' +
       '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
-      '<h2><span class="rl-dot"></span>' + esc(SHELVES[key].name) + '</h2>' +
+      '<h2>' + esc(SHELVES[key].name) + '</h2>' +
       '<input type="search" class="rl-search" id="rl-search" placeholder="Search this folder…" aria-label="Search this folder"></div>' +
       '<div class="rl-chips" id="rl-chips"></div><div id="rl-files"></div></div>';
     renderInside();
