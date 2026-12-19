@@ -89,7 +89,16 @@ const FILLERS = [
   [/, like\b(?! a| an| the| how| what| when| this| that)/g, 1],
 ];
 
-const norm = (s) => ' ' + String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ') + ' ';
+// Common speech-to-text slips on finance words. Applied to the transcript you see (you can still edit it).
+const FINANCE_FIXES = [
+  [/\ba creative\b/gi, 'accretive'], [/\baccreted\b/gi, 'accretive'], [/\bdie? ?lutive\b/gi, 'dilutive'],
+  [/\bp\.? ?e\.?(?= ratio|\b)/gi, 'P/E'], [/\be\.? ?bit\.? ?(?:d\.? ?a|da)\b|\bebida\b|\bebitta\b/gi, 'EBITDA'],
+  [/\bwhack\b/gi, 'WACC'], [/\bcap ?x\b|\bcap ex\b/gi, 'CapEx'], [/\bd ?(?:and|&) ?a\b/gi, 'D&A'],
+  [/\bl\.? ?b\.? ?o\.?\b/gi, 'LBO'], [/\bd\.? ?c\.? ?f\.?\b/gi, 'DCF'], [/\bi\.? ?r\.? ?r\.?\b/gi, 'IRR'],
+  [/\bmo ?ick\b|\bmoic\b/gi, 'MOIC'], [/\be\.? ?p\.? ?s\.?\b/gi, 'EPS'],
+];
+const fixFinance = (t) => FINANCE_FIXES.reduce((x, [re, to]) => x.replace(re, to), String(t || ''));
+const norm = (s) => ' ' + fixFinance(s).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ') + ' ';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const pick = (list) => list.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
@@ -234,7 +243,7 @@ let worker = null, modelReady = false, jobId = 0;
 const jobs = {};
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL('./interview-worker.js?v=1', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./interview-worker.js?v=2', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (data.type === 'progress') {
       $('iv-model').textContent = 'Getting speech recognition ready (first time only): ' + Math.round(data.loaded / data.total * 100) + '%';
@@ -452,7 +461,7 @@ async function finish() {
     if (!modelReady) setStatus('Getting speech recognition ready, then transcribing…', true);
     const out = await transcribe(samples);
     if (mine !== attempt) return;
-    $('iv-tx').value = (out.text || '').trim();
+    $('iv-tx').value = fixFinance(out.text || '').trim();
     $('iv-tx-box').open = true;
     setStatus('');
     renderFeedback();
@@ -501,6 +510,50 @@ function loadModelAnswer() {
   });
 }
 
+// ---------- Behavioral answers: story structure (STAR) and common mistakes ----------
+// Rules only (no AI): they check the shape of the story, not how impressive it is.
+const STAR = [
+  ['Situation', /\b(?:when i was|while i was|at my (?:internship|job|school|club|high school|university|college|company|firm)|last (?:summer|year|semester|fall|spring|winter)|during (?:my|our|the)|in my (?:freshman|sophomore|junior|senior|first|second|third) year|back in|there was a time|one time|at the time|i was (?:working|interning|leading|serving|studying)|i was (?:an?|the) [a-z]+ (?:at|for|in|on)|in (?:my|a|our) (?:club|class|team|group|project|organization|fraternity|sorority|job|role))/],
+  ['Task', /\b(?:my (?:role|job|task|responsibility|goal|assignment) was|i was (?:responsible|in charge|tasked|asked|assigned|charged)|i (?:needed|had) to|we (?:needed|had) to|the (?:goal|challenge|problem|issue|task|deadline) was|it was (?:my|up to me)|i wanted to)\b/],
+  ['Action', /\bi (?:then |also |first |immediately |quickly |personally )?(?:decided to |started (?:to )?|began (?:to )?|chose to |offered to )?(?:built|created|led|organized|reached out|talked|spoke|met|set up|scheduled|proposed|analy[sz]ed|researched|developed|designed|wrote|called|emailed|asked|took|made|implemented|launched|delegated|coordinated|presented|negotiated|focused|split|divided|reorgani[sz]ed|stepped|volunteered|taught|trained|managed|ran|tracked|prioriti[sz]ed|decided|suggested|convinced|pitched|reworked|rebuilt|fixed|stayed|worked|sat down|brought|pushed|recruited|mentored|followed up)\b/g],
+  ['Result', /\b(?:as a result|in the end|ultimately|eventually|by the end|the (?:result|outcome) was|which (?:led|resulted|meant)|it (?:worked|paid off)|we (?:ended up|finished|won|raised|grew|increased|reduced|cut|saved|hit|beat|exceeded|delivered|placed|got)|i (?:ended up|was able to|got|earned|received)|we were able to)\b|\d+ ?(?:%|percent)|\$ ?\d/],
+];
+const STORY_Q = /tell me about a time|describe a (?:time|situation)|give (?:me )?an example|walk me through a (?:time|situation)|have you ever|a time (?:when|you)|share an experience|an example of/i;
+
+function behavioralCheck(question, tx, seconds) {
+  const t = norm(tx);
+  const words = t.trim().split(/\s+/).length;
+  const story = STORY_Q.test(question || '');
+  const found = STAR.map(([label, re]) => {
+    const all = t.match(new RegExp(re.source, 'g')) || [];
+    const need = label === 'Action' ? 2 : 1;
+    return { label, ok: all.length >= need, example: all[0] ? all[0].trim() : '' };
+  });
+  const tips = [];
+  const count = (re) => (t.match(re) || []).length;
+  const iCount = count(/\b(?:i|i'm|i've|i'd|me|my|myself)\b/g);
+  const weCount = count(/\b(?:we|we're|we've|our|us)\b/g);
+  const hasNumber = /\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|dozen|percent|hundred|thousand|million|twice|double|doubled|tripled|half)\b/.test(t);
+  const reflect = /\b(?:i learned|taught me|takeaway|looking back|in hindsight|next time|i (?:would|'d) (?:do|have)|i realized|going forward|since then|now i)\b/.test(t);
+
+  if (story) {
+    const missing = found.filter((x) => !x.ok).map((x) => x.label);
+    if (missing.includes('Result')) tips.push('Finish with the result: what happened because of what you did? A number helps (“we raised $4,000”, “cut the time in half”).');
+    else if (missing.includes('Action')) tips.push('Spend more time on what you did. Walk through two or three specific actions, starting with “I”.');
+    else if (missing.includes('Situation')) tips.push('Open with one or two sentences of context: where you were, when, and what was going on.');
+    else if (missing.includes('Task')) tips.push('Say what your job was in that moment (“my role was…”, “I needed to…”) so the interviewer knows what you owned.');
+    const firstAction = t.search(STAR[2][1]);
+    if (firstAction > 0 && firstAction / t.length > 0.5) tips.push('More than half your answer was setup. Cut the background to two sentences and get to what you did sooner.');
+    if (found[3].ok && !hasNumber) tips.push('Add a concrete number to the result (people, dollars, percent, time saved). It makes the outcome believable.');
+  }
+  if (weCount >= 5 && weCount > iCount * 1.2) tips.push('You said “we” ' + weCount + ' times and “I” ' + (iCount === 1 ? 'once' : iCount + ' times') + '. Interviewers want your part, so say what you did.');
+  if (story && !reflect) tips.push('Close with a line on what you learned or would do differently. It shows self-awareness.');
+  if (seconds > 150) tips.push('That ran ' + mmss(seconds) + '. Aim for about 1½–2 minutes for a behavioral answer.');
+  else if (words < 80) tips.push('That was short (' + words + ' words). Add a specific example so the answer feels real.');
+  if (!story && !/\b(?:for example|for instance|one time|when i|at my|last (?:summer|year)|in my)\b/.test(t)) tips.push('Back up your answer with one specific example from your own experience.');
+  return { story, found, tips };
+}
+
 function countFillers(text) {
   const t = ' ' + String(text || '').toLowerCase() + ' ';
   return FILLERS.reduce((n, [re]) => n + (t.match(re) || []).length, 0);
@@ -526,7 +579,8 @@ function renderFeedback() {
   // Key terms: which finance terms from the model answer you also used.
   const tips = [];
   const ref = card && card.answerLoaded ? card.answer || '' : '';
-  const behavioral = /behav|fit/i.test((card && (card.type || card.topic)) || '');
+  const behavioral = /behav/i.test((card && card.type) || '') ||
+    /fit|career vision|conflict|strengths|team & leadership|work ethic/i.test((card && card.topic) || '');
   const content = $('iv-content');
   if (ref && tx && !behavioral) {
     const r = norm(ref), t = norm(tx);
@@ -540,11 +594,20 @@ function renderFeedback() {
       content.hidden = false;
       if (missed.length) tips.push('The model answer also covers ' + missed.slice(0, 3).map(([l]) => l).join(', ') + '. Try working ' + (missed.length > 1 ? 'them' : 'it') + ' in.');
     } else content.hidden = true;
-  } else if (ref && tx && behavioral) {
-    $('iv-terms-h').textContent = 'Structure check';
-    $('iv-terms').innerHTML = '';
-    $('iv-terms-note').textContent = 'For fit questions your story will differ from the model answer, and that’s fine. Check that you covered the Situation, your Task, the Actions you took, and the Result.';
+  } else if (tx && behavioral) {
+    const check = behavioralCheck(card.question, tx, result.seconds);
+    if (check.story) {
+      const n = check.found.filter((x) => x.ok).length;
+      $('iv-terms-h').textContent = 'Story structure (STAR): ' + n + ' of 4 parts found';
+      $('iv-terms').innerHTML = check.found.map((x) => `<span class="iv-term${x.ok ? ' hit' : ''}"${x.example ? ' title="Heard: “' + esc(x.example) + '”"' : ''}>${x.ok ? '✓ ' : '○ '}${esc(x.label)}</span>`).join('');
+      $('iv-terms-note').textContent = 'Situation, Task, Action, Result. This checks the shape of your story, not how strong it is. Your story will differ from the model answer, and that’s fine.';
+    } else {
+      $('iv-terms-h').textContent = 'Answer check';
+      $('iv-terms').innerHTML = '';
+      $('iv-terms-note').textContent = 'For questions like this, a strong answer is personal, specific, and about 1–2 minutes. Compare your points with the model answer below.';
+    }
     content.hidden = false;
+    tips.push(...check.tips);
   } else content.hidden = true;
 
   // Delivery coaching: pace and filler words always get a line once we have a transcript.
@@ -565,7 +628,7 @@ function renderFeedback() {
   if (result.pauses >= 3) tips.push(result.pauses + ' pauses longer than ' + LONG_PAUSE_S + ' seconds. Outline your answer in your head first (for example, three steps) so you know what comes next.');
   if (result.firstSpeech != null && result.firstSpeech > 5) tips.push('You took ' + result.firstSpeech.toFixed(0) + ' seconds to start. In a live interview, open with a one-line summary while you collect your thoughts.');
   if (result.firstSpeech == null) tips.push('We didn’t hear any speech. Check that the right microphone is selected, or type your answer in the transcript box.');
-  const all = delivery.concat(tips.slice(0, 2));
+  const all = tips.slice(0, 3).concat(delivery);
   if (result.firstSpeech != null) all.push('Go back and rewatch your video above. Check your facial expression, eye contact with the camera, and posture. Do you look calm and engaged?');
   $('iv-improve').hidden = !all.length;
   $('iv-tips').innerHTML = all.map((t) => '<li>' + esc(t) + '</li>').join('');
