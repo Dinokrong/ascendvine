@@ -106,7 +106,7 @@ begin
   if (
     select count(*) from public.question_reports
     where reporter_id = auth.uid() and created_at > now() - interval '1 hour'
-  ) >= 20 then
+  ) >= 50 then
     raise exception 'You have sent a lot of reports in the last hour. Please try again later';
   end if;
 
