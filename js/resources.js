@@ -56,8 +56,8 @@ function renderShelf() {
 }
 
 function card(r) {
-  return '<button type="button" class="rl-card" data-id="' + esc(r.drive_id) + '">' +
-    '<span class="rl-thumb">' + img(r.drive_id, r.ext) + '<span class="rl-ext ext-' + esc(r.ext) + '">' + esc(r.ext) + '</span></span>' +
+  return '<button type="button" class="rl-card" data-id="' + esc(r.drive_id) + '" title="' + esc(r.title) + '" aria-label="' + esc(r.title) + '">' +
+    '<span class="rl-thumb">' + img(r.drive_id, r.ext) + '</span>' +
     '<span class="rl-name">' + esc(r.title) + '</span></button>';
 }
 
