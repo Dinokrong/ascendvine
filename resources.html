@@ -123,10 +123,9 @@
     .rl-vhead .rl-vmode button { border: 0; border-radius: 0; padding: .35rem .65rem; }
     .rl-vhead .rl-vmode button.on { background: var(--text); color: #fff; }
     /* Stock Pitches: decks on the left, P&L panel on the right */
-    .pt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: 1.5rem; align-items: start; }
-    .rl-in-pitches .rl-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
-    .pt-panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; background: rgba(255,255,255,.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(120,110,100,.22); border-radius: 16px; padding: 1rem 1.1rem; box-shadow: 0 8px 28px rgba(40,30,20,.08); font-size: .88rem; }
+    .pt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); gap: 2.25rem; align-items: start; }
+    .rl-in-pitches .rl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .pt-panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; padding: .2rem 0 1rem 2.25rem; border-left: 1px solid rgba(120,110,100,.18); font-size: .88rem; }
     .pt-head h3 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: .5rem; }
     .pt-head p { margin: .2rem 0 .7rem; color: var(--text-muted); font-size: .8rem; }
     .pt-dir { font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: .15rem .45rem; border-radius: 999px; background: #e8f3ec; color: #1f7a45; }
@@ -171,7 +170,7 @@
     .pt-tag { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; gap: .35rem; align-items: center; padding: .2rem .5rem; border-radius: 999px;
       background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.15); font-size: .74rem; font-variant-numeric: tabular-nums; color: #222; }
     .pt-tag span { font-weight: 600; } .pt-tag.up span { color: #1f7a45; } .pt-tag.down span { color: #b3261e; }
-    @media (max-width: 980px) { .pt-layout { grid-template-columns: 1fr; } .pt-panel { position: static; max-height: none; order: -1; } }
+    @media (max-width: 980px) { .pt-layout { grid-template-columns: 1fr; } .pt-panel { position: static; max-height: none; order: -1; padding: 0 0 1.25rem; border-left: 0; border-bottom: 1px solid rgba(120,110,100,.18); } }
     .rl-vbody iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% / 1.32); border: 0; transform: scale(1.32); transform-origin: top center; }
     @media (max-width: 700px) { .rl-shelf { padding-top: 1.5rem; } .rl-search { margin-left: 0; width: 100%; } }
   </style>
