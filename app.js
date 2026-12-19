@@ -65,6 +65,9 @@
           '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Resources ' + beta + '</a>');
       }
 
+      // Interview Practice beta: admins only, loaded only on the Question Bank.
+      if (has('admin') && page === 'questionbank.html') import('./js/interview.js?v=1').catch(function() {});
+
       var navRight = document.querySelector('.nav-right');
       if (!navRight) return;
 
@@ -556,6 +559,12 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   // ---- Navigation ----
   showAnswerBtn.addEventListener('click', showAnswer);
+  // Read-only hooks for Interview Practice (js/interview.js, admin beta).
+  window.avineQB = {
+    current: function() { return filteredCards[currentIndex] || null; },
+    loadAnswer: loadAnswer,
+    topicLabel: function() { return cardTopicBadge ? cardTopicBadge.textContent.trim() : ''; }
+  };
   hideAnswerBtn.addEventListener('click', hideAnswer);
 
   nextBtn.addEventListener('click', function() {
