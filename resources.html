@@ -163,6 +163,11 @@
     .pt-cols li span { margin-left: auto; } .pt-cols li i, .pt-tag i { font-style: normal; font-size: .62rem; text-transform: uppercase; color: #b3261e; }
     .pt-cols li.pt-none { color: var(--text-muted); cursor: default; }
     .pt-empty { color: var(--text-muted); padding: 1rem 0; }
+    .pt-sem { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+    .pt-sem th, .pt-sem td { text-align: left; padding: .28rem .3rem; border-bottom: 1px solid rgba(120,110,100,.1); white-space: nowrap; }
+    .pt-sem thead th { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); font-weight: 500; }
+    .pt-sem tbody th { font-weight: 500; cursor: pointer; } .pt-sem tbody th:hover { text-decoration: underline; }
+    .pt-sem td span[data-id] { cursor: pointer; } .pt-sem em { font-style: normal; }
     .pt-note { color: var(--text-muted); font-size: .75rem; margin: .4rem 0 0; }
     .pt-foot { color: var(--text-muted); font-size: .7rem; margin: .8rem 0 0; }
     .pt-fix { display: flex; gap: .5rem; align-items: end; } .pt-fix label { font-size: .78rem; display: grid; gap: .2rem; } .pt-fix input { width: 120px; }
@@ -199,6 +204,6 @@
 
 
   <script src="app.js?v=33"></script>
-  <script type="module" src="js/resources.js?v=14"></script>
+  <script type="module" src="js/resources.js?v=15"></script>
 </body>
 </html>
