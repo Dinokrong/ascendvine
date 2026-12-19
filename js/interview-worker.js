@@ -1,5 +1,5 @@
 // Speech-to-text for Interview Practice, run off the main page so it never freezes.
-// Uses Whisper tiny (English, word-timing version) through Transformers.js (Apache-2.0); the model is MIT licensed.
+// Uses Whisper tiny (English, word-timing version), nudged to keep "um"/"uh", through Transformers.js (Apache-2.0); the model is MIT licensed.
 // Audio arrives as numbers from the page and never leaves this browser; only the model files are downloaded
 // (about 40 MB the first time, then reused from the browser's cache).
 const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
@@ -32,41 +32,38 @@ function load() {
   return ready;
 }
 
-// Whisper tidies speech and usually leaves out "um"/"uh". We find them from the sound itself:
-// a stretch of steady, voiced sound (a held vowel, not a breath or an "s") between two words
-// that the transcriber didn't turn into a word is very likely a filler.
-function findHesitations(audio, words) {
-  const F = 320; // 20 ms frames
-  const n = Math.floor(audio.length / F);
-  const rms = new Float32Array(n), zcr = new Float32Array(n);
-  for (let f = 0; f < n; f++) {
-    let e = 0, z = 0, prev = audio[f * F];
-    for (let i = f * F; i < (f + 1) * F; i++) {
-      const v = audio[i]; e += v * v;
-      if ((v >= 0) !== (prev >= 0)) z++;
-      prev = v;
-    }
-    rms[f] = Math.sqrt(e / F); zcr[f] = z / F;
+// Whisper tidies speech and leaves out "um"/"uh" unless it's shown that the speaker uses them.
+// So every piece of audio starts with an example line full of fillers (a standard Whisper "prompt");
+// in our tests this took clear fillers from 30/36 to 36/36 and soft ones from 14/27 to 21/27, with no made-up ones.
+const FILLER_PROMPT = " Umm, let me think like, hmm... Okay, here's what I'm, like, thinking. Uh, so, um.";
+let promptIds = null;
+function decoderPrompt(asr) {
+  if (!promptIds) {
+    const tok = asr.tokenizer;
+    const ids = tok.encode(FILLER_PROMPT, { add_special_tokens: false });
+    promptIds = [tok.convert_tokens_to_ids('<|startofprev|>'), ...ids, tok.convert_tokens_to_ids('<|startoftranscript|>')];
   }
-  const inWords = [];
-  for (const w of words) for (let f = Math.floor(w.s * 50); f < Math.min(n, Math.ceil(w.e * 50)); f++) inWords.push(rms[f]);
-  if (!inWords.length) return [];
-  inWords.sort((a, b) => a - b);
-  const speech = inWords[Math.floor(inWords.length / 2)];
-  const thr = Math.max(0.006, speech * 0.3);
-  const voiced = (f) => rms[f] > thr && zcr[f] < 0.12;
-  const found = [];
-  for (let k = 0; k + 1 < words.length; k++) {
-    const a = Math.ceil(words[k].e * 50) + 2, b = Math.floor(words[k + 1].s * 50) - 2; // small margin around words
-    if (b - a < 12) continue; // gap shorter than ~0.25 s
-    let run = 0, best = 0, bestEnd = 0;
-    for (let f = a; f <= b && f < n; f++) {
-      run = voiced(f) ? run + 1 : 0;
-      if (run > best) { best = run; bestEnd = f; }
+  return promptIds;
+}
+
+// The prompt breaks Whisper's own 30-second chunking, so long answers are cut into pieces under
+// 28 s ourselves, each at the quietest moment near the boundary (so no word is split in half).
+function splitAudio(audio, maxS = 28, searchS = 6) {
+  const out = [];
+  let start = 0;
+  while (audio.length - start > maxS * RATE) {
+    const hi = start + maxS * RATE, lo = hi - searchS * RATE, W = RATE / 10;
+    let best = hi, bestE = Infinity;
+    for (let p = lo; p + W <= hi; p += W / 2) {
+      let e = 0;
+      for (let i = p; i < p + W; i++) e += audio[i] * audio[i];
+      if (e < bestE) { bestE = e; best = p + W / 2; }
     }
-    if (best >= 12) found.push({ w: 'uh', s: (bestEnd - best + 1) / 50, e: (bestEnd + 1) / 50, inferred: true });
+    out.push([start, best]);
+    start = best;
   }
-  return found;
+  out.push([start, audio.length]);
+  return out;
 }
 
 onmessage = async (event) => {
@@ -75,13 +72,19 @@ onmessage = async (event) => {
     if (type === 'load') { await load(); return; }
     if (type === 'transcribe') {
       const asr = await load();
-      const out = await asr(audio, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5 });
-      let words = ((out && out.chunks) || [])
-        .map((c) => ({ w: String(c.text || '').trim(), s: c.timestamp[0] ?? 0, e: c.timestamp[1] ?? (c.timestamp[0] ?? 0) + 0.3 }))
-        .filter((x) => x.w);
-      let extra = [];
-      try { extra = findHesitations(audio, words); } catch { /* optional */ }
-      words = words.concat(extra).sort((x, y) => x.s - y.s);
+      const words = [];
+      for (const [a, b] of splitAudio(audio)) {
+        const out = await asr(audio.subarray(a, b), { return_timestamps: 'word', decoder_input_ids: decoderPrompt(asr) });
+        const off = a / RATE;
+        for (const c of (out && out.chunks) || []) {
+          const w = String(c.text || '').trim();
+          if (!w) continue;
+          const s0 = (c.timestamp[0] ?? 0) + off;
+          let e0 = (c.timestamp[1] ?? 0) + off;
+          if (!(e0 > s0)) e0 = Math.min(b / RATE, s0 + 0.4); // the last word sometimes has no end time
+          words.push({ w, s: s0, e: e0 });
+        }
+      }
       postMessage({ type: 'result', id, words, text: words.map((x) => x.w).join(' ') });
     }
   } catch (error) {

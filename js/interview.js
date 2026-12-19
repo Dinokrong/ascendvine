@@ -79,15 +79,68 @@ const TERMS = [
   ['Senior debt', /senior (?:debt|secured|notes?)/],
   ['Equity', /\bequity\b/],
 ];
-const FILLERS = [
-  [/\b(?:um+|uh+|erm*|ah+|hmm+|mm+)\b/g, 1],
-  [/\byou know\b/g, 1],
-  [/\b(?:kind|sort) of\b(?! (?:a|an|the|thing|business|company)\b)/g, 1],
-  [/\bbasically\b/g, 1],
-  [/\bactually\b/g, 1],
-  [/(?:^|[,.] )like,/g, 1], // only "like," used as a pause, not "companies like Apple"
-  [/, like\b(?! a| an| the| how| what| when| this| that)/g, 1],
-];
+// ---------- Filler words ----------
+// One finder drives both the count and the red highlights. Three kinds:
+//  pause  – hesitation sounds (um, uh, er, hmm…)
+//  filler – filler words and phrases (like, you know, basically, I mean…)
+//  weak   – softeners (just, really, very): too common to call fillers, but worth a tip when overused
+const PAUSE_SOUND = /^(?:u+m+|u+h+|e+r+m*|a+h+|h+m+|m+h*m+|mhm+|uh-?huh|nuh-?uh|er+)$/;
+// Always fillers. Longer phrases first so "you know what i mean" counts once.
+const FILLER_PHRASES = [
+  'you know what i mean', 'at the end of the day', 'how do i say this', 'stuff like that', 'so to speak', 'whats the word',
+  'to be honest', 'to be fair', 'dont you think', 'and all that', 'let me think', 'or something', 'or whatever', 'a little bit',
+  'believe me', 'guess what', 'real quick', 'as it were', 'lets see', 'isnt it', 'and stuff', 'and things', 'ill just', 'i mean', 'you see',
+  'basically', 'literally', 'honestly', 'seriously', 'totally', 'obviously', 'anyway', 'anyways', 'kinda', 'sorta', 'probably', 'tbh',
+].map((p) => p.split(' '));
+// Fillers only when used as a pause or tag: "So, …", "…, right?", "Look, …"  — not "it went up so much".
+const PAUSE_WORDS = new Set(['like', 'well', 'so', 'right', 'okay', 'ok', 'yeah', 'yep', 'nah', 'look', 'listen', 'actually', 'clearly']);
+const WEAK_WORDS = new Set(['just', 'really', 'very']);
+
+function findFillers(tokens) {
+  const bare = tokens.map((t) => String(t).toLowerCase().replace(/[’']/g, '').replace(/[^a-z-]/g, '').replace(/^-+|-+$/g, ''));
+  const endsPause = (i) => /[,.?!…;:—-]$/.test(tokens[i] || '');
+  const startsClause = (i) => i === 0 || endsPause(i - 1);
+  const hits = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const b = bare[i];
+    if (!b) continue;
+    if (PAUSE_SOUND.test(b)) { hits.push({ i, j: i, kind: 'pause', key: b.replace(/(.)\1+/g, '$1') }); continue; }
+    // "you know" — but not "you know how to …" / "you know the …"
+    if (b === 'you' && bare[i + 1] === 'know') {
+      const p = FILLER_PHRASES[0];
+      if (p.every((w, k) => bare[i + k] === w)) { hits.push({ i, j: i + 3, kind: 'filler', key: 'you know what I mean' }); i += 3; continue; }
+      if (endsPause(i + 1) || startsClause(i) || !/^(how|what|that|the|a|an|it|about|why|when|where|who|if|this|those|these|him|her|them)$/.test(bare[i + 2] || '')) {
+        hits.push({ i, j: i + 1, kind: 'filler', key: 'you know' }); i += 1; continue;
+      }
+    }
+    // "kind of" / "sort of" as a hedge, not "a kind of business"
+    if ((b === 'kind' || b === 'sort') && bare[i + 1] === 'of' && bare[i - 1] !== 'a' && bare[i - 1] !== 'the' && bare[i - 1] !== 'what' && bare[i - 1] !== 'this' && bare[i - 1] !== 'that') {
+      hits.push({ i, j: i + 1, kind: 'filler', key: b + ' of' }); i += 1; continue;
+    }
+    const ph = FILLER_PHRASES.find((p) => p.every((w, k) => bare[i + k] === w));
+    if (ph) { hits.push({ i, j: i + ph.length - 1, kind: 'filler', key: tokens.slice(i, i + ph.length).join(' ').toLowerCase().replace(/[^a-z' ]/g, '') }); i += ph.length - 1; continue; }
+    if (PAUSE_WORDS.has(b)) {
+      const tag = /[?]$/.test(tokens[i]) && (b === 'right' || b === 'okay' || b === 'ok' || b === 'yeah'); // "…, right?"
+      const opener = startsClause(i) && endsPause(i);                                                       // "So, …" "Well, …"
+      const likePause = b === 'like' && (endsPause(i) || endsPause(i - 1) || /^(um|uh|i|you|it|its|was|is|and|but|just|really|so)$/.test(bare[i + 1] || '') && endsPause(i - 1));
+      if (tag || opener || likePause) { hits.push({ i, j: i, kind: 'filler', key: b }); continue; }
+    }
+    if (WEAK_WORDS.has(b)) hits.push({ i, j: i, kind: 'weak', key: b });
+  }
+  return hits;
+}
+function fillerStats(text) {
+  const tokens = String(text || '').split(/\s+/).filter(Boolean);
+  const hits = findFillers(tokens);
+  const by = {};
+  for (const h of hits) if (h.kind !== 'weak') by[h.key] = (by[h.key] || 0) + 1;
+  return {
+    pauses: hits.filter((h) => h.kind === 'pause').length,
+    fillers: hits.filter((h) => h.kind === 'filler').length,
+    weak: hits.filter((h) => h.kind === 'weak').length,
+    top: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4),
+  };
+}
 
 // Common speech-to-text slips on finance words. Applied to the transcript you see (you can still edit it).
 const FINANCE_FIXES = [
@@ -190,7 +243,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .iv-read span { border-radius: 4px; padding: .05rem .12rem; cursor: pointer; transition: background .12s; }
   .iv-read span:hover { background: #f1eee9; }
   .iv-read span.fill { color: #b42318; background: #fdeceb; font-weight: 600; }
-  .iv-read span.fill.guess { font-style: italic; }
+  .iv-read span.weak { text-decoration: underline dotted #c98a00; text-underline-offset: 3px; }
   .iv-read span.cur { background: #1f1d1a; color: #fff; font-weight: 600; }
   .iv-read span.fill.cur { background: #b42318; color: #fff; }
   .iv-ref { margin-top: .55rem; font-size: .88rem; line-height: 1.55; white-space: pre-wrap; }
@@ -250,7 +303,7 @@ dlg.innerHTML = `<div class="iv-in">
     <details id="iv-tx-box"><summary>Your transcript</summary>
       <div class="iv-read" id="iv-read"></div>
       <textarea id="iv-tx" placeholder="Your words will appear here. You can also type or paste your answer." hidden></textarea>
-      <div class="iv-row" style="margin-top:.45rem"><p class="iv-note iv-grow" id="iv-tx-note">Press play on your video: each word lights up as you say it, and filler words are in red (italic ones are “uh” sounds we heard between words). Click a word to jump there.</p>
+      <div class="iv-row" style="margin-top:.45rem"><p class="iv-note iv-grow" id="iv-tx-note">Press play on your video: each word lights up as you say it, and filler words and “um”/“uh” sounds are in red, softeners (just, really, very) are underlined. Click a word to jump there.</p>
         <button type="button" class="iv-btn" id="iv-edit">Edit</button>
         <button type="button" class="iv-btn" id="iv-recheck" hidden>Re-check</button></div>
     </details>
@@ -270,7 +323,7 @@ let worker = null, modelReady = false, jobId = 0;
 const jobs = {};
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL('./interview-worker.js?v=3', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./interview-worker.js?v=4', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (data.type === 'progress') {
       $('iv-model').textContent = 'Getting speech recognition ready (first time only): ' + Math.round(data.loaded / data.total * 100) + '%';
@@ -510,17 +563,10 @@ async function finish() {
 }
 
 // ---------- Read-along transcript ----------
-const FILLER_WORD = /^(?:u+m+|u+h+|a+h+|e+r+m*|h+m+|m+h*m+|basically|actually|literally)$/i;
 function fillerFlags(tokens) {
-  const bare = tokens.map((t) => t.toLowerCase().replace(/[^a-z']/g, ''));
-  return tokens.map((t, i) => {
-    const b = bare[i];
-    if (FILLER_WORD.test(b)) return true;
-    if (b === 'like' && (/,$/.test(t) || /,$/.test(tokens[i - 1] || '') || i === 0)) return true; // "like," as a pause
-    if (b === 'you' && bare[i + 1] === 'know' && /[,.]$/.test(tokens[i + 1] || '')) return true;
-    if (b === 'know' && bare[i - 1] === 'you' && /[,.]$/.test(t)) return true;
-    return false;
-  });
+  const flags = tokens.map(() => '');
+  for (const h of findFillers(tokens)) for (let k = h.i; k <= h.j; k++) flags[k] = h.kind;
+  return flags;
 }
 function renderReadAlong() {
   const box = $('iv-read');
@@ -529,12 +575,12 @@ function renderReadAlong() {
   const items = timed ? timedWords : text.split(/\s+/).filter(Boolean).map((w) => ({ w }));
   const flags = fillerFlags(items.map((x) => x.w));
   box.innerHTML = items.length
-    ? items.map((x, i) => `<span data-i="${i}" class="${flags[i] || x.inferred ? 'fill' : ''}${x.inferred ? ' guess' : ''}"${x.inferred ? ' title="An “uh” sound we heard between words"' : ''}>${esc(x.inferred ? 'uh…' : x.w)}</span>`).join(' ')
+    ? items.map((x, i) => `<span data-i="${i}" class="${flags[i] === 'pause' || flags[i] === 'filler' ? 'fill' : flags[i] === 'weak' ? 'weak' : ''}">${esc(x.w)}</span>`).join(' ')
     : '<em style="color:var(--text-muted)">No words yet. Click Edit to type your answer.</em>';
   box.dataset.timed = timed ? '1' : '';
   $('iv-tx-note').textContent = timed
-    ? 'Press play on your video: each word lights up as you say it, and filler words are in red (italic “uh…” = a hesitation sound we heard between words). Click a word to jump there.'
-    : 'Filler words are in red. Click Edit to fix any misheard words, then Re-check.';
+    ? 'Press play on your video: each word lights up as you say it, and filler words and “um”/“uh” sounds are in red, softeners (just, really, very) are underlined. Click a word to jump there.'
+    : 'Filler words are in red, softeners are underlined. Click Edit to fix any misheard words, then Re-check.';
 }
 function showTranscriptEditor(on) {
   $('iv-tx').hidden = !on; $('iv-read').hidden = on;
@@ -687,8 +733,8 @@ function behavioralCheck(question, tx, seconds) {
 }
 
 function countFillers(text) {
-  const t = ' ' + String(text || '').toLowerCase() + ' ';
-  return FILLERS.reduce((n, [re]) => n + (t.match(re) || []).length, 0);
+  const st = fillerStats(text);
+  return st.pauses + st.fillers;
 }
 
 function renderFeedback() {
@@ -770,6 +816,9 @@ function renderFeedback() {
     if (perMin > 6) delivery.push('Lots of filler words (about ' + fillers + '). Replace “um”, “like” and “you know” with a short silent pause; it sounds more confident.');
     else if (perMin > 3) delivery.push('A few filler words (about ' + fillers + '). Try pausing silently instead of saying “um” or “like”.');
     else delivery.push('Very few filler words. Nice and clean.');
+    const st = fillerStats($('iv-tx').value);
+    if (st.top.length && fillers >= 3) delivery.push('Your most-used: ' + st.top.map(([k, n]) => '“' + k + '” ×' + n).join(', ') + '.');
+    if (st.weak / (Math.max(talk, 30) / 60) > 4) delivery.push('You leaned on softeners like “just”, “really” and “very” (' + st.weak + ' times). Cutting them makes your points sound more certain.');
   }
   if (result.pauses >= 3) tips.push(result.pauses + ' pauses longer than ' + LONG_PAUSE_S + ' seconds. Outline your answer in your head first (for example, three steps) so you know what comes next.');
   if (result.firstSpeech != null && result.firstSpeech > 5) tips.push('You took ' + result.firstSpeech.toFixed(0) + ' seconds to start. In a live interview, open with a one-line summary while you collect your thoughts.');
