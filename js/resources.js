@@ -84,7 +84,7 @@ function renderInside(term = '') {
     }).join('');
   }).join('');
   document.getElementById('rl-files').innerHTML = body || '<p class="vl-message">Nothing matches.</p>';
-  if (tracker) tracker.decorate(document.getElementById('rl-files'));
+  if (tracker) { tracker.decorate(document.getElementById('rl-files')); tracker.setScope(semFilter, semFilter ? items.filter((r) => r.semester === semFilter).map((r) => r.drive_id) : null); }
 }
 
 // Stock Pitches get a P&L panel on the right (loaded only for that folder).
@@ -104,9 +104,9 @@ function openFolder(key, fromEl) {
     tracker = null;
     renderInside();
     if (key === 'pitches') {
-      import('./pitch-tracker.js?v=1').then((m) => {
+      import('./pitch-tracker.js?v=2').then((m) => {
         if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
-        tracker = m; m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
+        tracker = m; m.setScope(semFilter, semFilter ? rows.filter((r) => r.shelf === 'pitches' && r.semester === semFilter).map((r) => r.drive_id) : null); m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
       }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
     }
     window.scrollTo({ top: 0 });

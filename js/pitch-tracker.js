@@ -1,5 +1,5 @@
 // Stock Pitches P&L tracker (admin beta).
-// Right-hand panel next to the pitch decks: portfolio P&L by month, weekly winners & losers,
+// Right-hand panel next to the pitch decks: portfolio P&L by month, winners & losers since each pitch (all or one semester),
 // and — while a deck is hovered — that stock's price since the pitch with its entry and target.
 // Prices: free daily closes saved by the Supabase job "pitch-prices" (stock-sdk, split-adjusted).
 import { supabase } from './auth-client.js';
@@ -15,8 +15,7 @@ let pitches = [];          // all pitches from the database
 let byId = new Map();      // drive_id -> pitch
 let updated = null;
 let panel = null;
-let weekIdx = -1;          // which week the winners/losers list shows
-let weeks = [];
+let scope = { label: '', ids: null }; // semester chosen in the chips (null = all)
 let hoverId = null;
 const daily = new Map();   // symbol|date -> daily closes (loaded on hover)
 
@@ -37,8 +36,9 @@ function series(p) {
 function priceAt(s, day) { let v = null; for (const [d, c] of s) { if (d <= day) v = c; else break; } return v; }
 
 // Equal-weight portfolio of every tracked pitch from its pitch date on (shorts gain when price falls).
+function pool() { return pitches.filter((p) => !scope.ids || scope.ids.has(p.drive_id)); }
 function monthly() {
-  const live = pitches.filter(tracked).map((p) => ({ p, s: series(p), e: entryOf(p) }));
+  const live = pool().filter(tracked).map((p) => ({ p, s: series(p), e: entryOf(p) }));
   if (!live.length) return [];
   const first = live.reduce((m, x) => (x.e.d < m ? x.e.d : m), '9999');
   const out = [];
@@ -64,29 +64,9 @@ function monthly() {
   return out;
 }
 
-function buildWeeks() {
-  const set = new Set();
-  pitches.filter(tracked).forEach((p) => (p.weekly || []).forEach(([d]) => set.add(d)));
-  // keep one date per calendar week (the latest), newest last
-  const byWeek = new Map();
-  [...set].sort().forEach((d) => { const t = new Date(d + 'T12:00:00'); const mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7)); byWeek.set(mon.toISOString().slice(0, 10), d); });
-  weeks = [...byWeek.entries()].map(([mon, d]) => ({ mon, d }));
-}
-function weekMoves(i) {
-  const w = weeks[i]; if (!w) return [];
-  const prevEnd = new Date(w.mon + 'T12:00:00'); prevEnd.setDate(prevEnd.getDate() - 1);
-  const pe = prevEnd.toISOString().slice(0, 10);
-  return pitches.filter(tracked).map((p) => {
-    const s = series(p); const e = entryOf(p);
-    if (e.d > w.d) return null;
-    const a = e.d > pe ? e.c : priceAt(s, pe); const b = priceAt(s, w.d);
-    return a && b ? { p, r: (b / a - 1) * sign(p) } : null;
-  }).filter(Boolean).sort((a, b) => b.r - a.r);
-}
-
 // ---------- tiny SVG helpers ----------
 function el(tag, attrs = {}, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; }
-const W = 420, H = 230, PL = 44, PR = 14, PT = 14, PB = 26;
+const W = 420, H = 200, PL = 44, PR = 14, PT = 14, PB = 26;
 
 function axisY(svg, lo, hi, fmt) {
   for (let i = 0; i <= 4; i++) {
@@ -150,36 +130,32 @@ function statTiles(list) {
   return '<div class="pt-stats">' + list.map(([k, v, cls]) => '<div class="pt-stat"><span>' + esc(k) + '</span><strong class="' + (cls || '') + '">' + v + '</strong></div>').join('') + '</div>';
 }
 
-function moversHtml() {
-  if (!weeks.length) return '';
-  if (weekIdx < 0 || weekIdx >= weeks.length) weekIdx = weeks.length - 1;
-  const mv = weekMoves(weekIdx);
-  const up = mv.filter((m) => m.r > 0.0005), down = mv.filter((m) => m.r < -0.0005).reverse();
+function moversHtml(live) {
+  const ranked = live.map((p) => ({ p, r: pnl(p) })).sort((a, b) => b.r - a.r);
+  const up = ranked.filter((m) => m.r > 0.0005), down = ranked.filter((m) => m.r < -0.0005).reverse();
   const row = (m) => '<li data-id="' + esc(m.p.drive_id) + '"><b>' + esc(m.p.ticker) + '</b>' + (m.p.direction === 'short' ? '<i>short</i>' : '') + '<span class="' + tone(m.r) + '">' + pct(m.r) + '</span></li>';
-  return '<section class="pt-week"><div class="pt-week-head"><button type="button" class="pt-wk" data-step="-1" aria-label="Previous week"' + (weekIdx <= 0 ? ' disabled' : '') + '>‹</button>' +
-    '<h4>Week of ' + fmtDate(weeks[weekIdx].mon, { month: 'short', day: 'numeric', year: 'numeric' }) + '</h4>' +
-    '<button type="button" class="pt-wk" data-step="1" aria-label="Next week"' + (weekIdx >= weeks.length - 1 ? ' disabled' : '') + '>›</button></div>' +
-    '<p class="pt-week-sum">' + up.length + ' up · ' + down.length + ' down' + (mv.length ? ' · average ' + '<span class="' + tone(mv.reduce((s, m) => s + m.r, 0) / mv.length) + '">' + pct(mv.reduce((s, m) => s + m.r, 0) / mv.length) + '</span>' : '') + '</p>' +
+  return '<section class="pt-week"><h4 class="pt-sub">Since each pitch <span class="pt-key">' + up.length + ' up · ' + down.length + ' down</span></h4>' +
     '<div class="pt-cols"><div><h5>Winners</h5><ol>' + (up.slice(0, 5).map(row).join('') || '<li class="pt-none">None</li>') + '</ol></div>' +
     '<div><h5>Losers</h5><ol>' + (down.slice(0, 5).map(row).join('') || '<li class="pt-none">None</li>') + '</ol></div></div></section>';
 }
 
 function showPortfolio() {
   hoverId = null;
-  const live = pitches.filter(tracked);
+  const live = pool().filter(tracked);
   const ms = monthly();
+  const avg = live.length ? live.reduce((t, p) => t + pnl(p), 0) / live.length : null;
   const total = ms.length ? ms.at(-1).cum : null;
   const wins = live.filter((p) => pnl(p) > 0).length;
   const best = [...live].sort((a, b) => pnl(b) - pnl(a))[0];
-  panel.innerHTML = '<div class="pt-head"><h3>Pitch portfolio</h3><p>Equal weight, every pitch held from its pitch date. Hover a deck to see that stock.</p></div>' +
+  panel.innerHTML = '<div class="pt-head"><h3>' + (scope.ids ? esc(scope.label) + ' pitches' : 'Pitch portfolio') + '</h3><p>' + live.length + ' stocks, equal weight, each held from its pitch date. Hover a deck to see that stock.</p></div>' +
     statTiles([
       ['Total P&L', pct(total), tone(total)],
       ['Hit rate', live.length ? Math.round(wins / live.length * 100) + '%' : '—'],
-      ['Positions', String(live.length)],
+      ['Avg per pitch', pct(avg), tone(avg)],
       ['Best call', best ? esc(best.ticker) + ' ' + pct(pnl(best), 0) : '—', best ? tone(pnl(best)) : ''],
     ]) +
     '<h4 class="pt-sub">P&L by month <span class="pt-key"><i class="sw up"></i>month <i class="sw line"></i>total</span></h4><div class="pt-chart"></div>' +
-    moversHtml() + foot();
+    moversHtml(live) + foot();
   drawPortfolio(panel.querySelector('.pt-chart'));
 }
 
@@ -239,7 +215,6 @@ export async function mountTracker(panelEl, filesEl) {
   if (error || !data) { panel.innerHTML = '<p class="pt-empty">Could not load prices.</p>'; return; }
   pitches = data.pitches || []; updated = data.updated;
   byId = new Map(pitches.map((p) => [p.drive_id, p]));
-  buildWeeks(); weekIdx = weeks.length - 1;
   decorate(filesEl);
   showPortfolio();
 
@@ -257,8 +232,6 @@ export async function mountTracker(panelEl, filesEl) {
   panel.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
   panel.addEventListener('mouseleave', () => { if (hoverId && !panel.contains(document.activeElement)) showPortfolio(); });
   panel.addEventListener('click', (e) => {
-    const b = e.target.closest('.pt-wk');
-    if (b) { weekIdx += Number(b.dataset.step); panel.querySelector('.pt-week').outerHTML = moversHtml(); return; }
     const li = e.target.closest('li[data-id]');
     if (li && byId.has(li.dataset.id)) showStock(byId.get(li.dataset.id));
   });
@@ -271,8 +244,14 @@ export async function mountTracker(panelEl, filesEl) {
     const { error: err } = await supabase.from('stock_pitches').update({ entry_price_override: v, updated_at: new Date().toISOString() }).eq('drive_id', f.dataset.id);
     if (err) { f.querySelector('button').disabled = false; return; }
     const { data: fresh } = await supabase.rpc('pitch_dashboard');
-    if (fresh) { pitches = fresh.pitches || []; byId = new Map(pitches.map((p) => [p.drive_id, p])); buildWeeks(); }
+    if (fresh) { pitches = fresh.pitches || []; byId = new Map(pitches.map((p) => [p.drive_id, p])); }
     filesEl.querySelectorAll('.pt-tag').forEach((t) => t.remove()); decorate(filesEl);
     showStock(byId.get(f.dataset.id));
   });
+}
+
+// Called when a semester chip is picked: the panel then shows only that semester's pitches.
+export function setScope(label, ids) {
+  scope = { label: label || '', ids: ids ? new Set(ids) : null };
+  if (panel && pitches.length && !hoverId) showPortfolio();
 }
