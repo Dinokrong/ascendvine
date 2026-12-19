@@ -454,15 +454,39 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         var mark = e.target.closest('[data-bookmark]');
         if (mark) { e.stopPropagation(); toggleBookmark(Number(mark.dataset.bookmark)); return; }
         el.classList.toggle('flipped');
-        if (el.classList.contains('flipped') && !card.answerLoaded) {
-          var box = el.querySelector('.gc-answer');
+        var box = el.querySelector('.gc-answer');
+        if (el.classList.contains('flipped') && card.answerLoaded && !box.textContent) {
+          // answer arrived early (from hovering): just fill it in
+          box.textContent = card.answer || 'No answer provided.';
+          el.querySelector('.gc-ai-note').hidden = !(card.answer_ai && card.answer);
+        } else if (el.classList.contains('flipped') && !card.answerLoaded) {
+          var startH = el.offsetHeight;
+          el.style.height = startH + 'px'; // hold the size while loading so the grid doesn't jump
           box.textContent = 'Loading\u2026';
+          var settle = function() {
+            // ease from the old height to the new one, then let the card size itself again
+            el.style.height = 'auto';
+            var endH = el.offsetHeight;
+            el.style.height = startH + 'px';
+            void el.offsetHeight;
+            el.style.transition = 'height .28s ease';
+            el.style.height = endH + 'px';
+            setTimeout(function() { el.style.transition = ''; el.style.height = ''; }, 320);
+          };
           loadAnswer(card).then(function() {
             box.textContent = card.answer || 'No answer provided.';
             el.querySelector('.gc-ai-note').hidden = !(card.answer_ai && card.answer);
-          }, function(error) { box.textContent = answerError(error); });
+            settle();
+          }, function(error) { box.textContent = answerError(error); settle(); });
         }
       });
+      // Resting the mouse on a card for half a second fetches its answer early, so the flip is instant.
+      var hoverWait = null;
+      el.addEventListener('pointerenter', function() {
+        if (card.answerLoaded || !fromDatabase) return;
+        hoverWait = setTimeout(function() { loadAnswer(card).catch(function() {}); }, 500);
+      });
+      el.addEventListener('pointerleave', function() { clearTimeout(hoverWait); });
       gridContainer.appendChild(el);
     });
   }
@@ -559,6 +583,14 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
 
   // ---- Navigation ----
   showAnswerBtn.addEventListener('click', showAnswer);
+  // Resting on "Show Answer" starts fetching it, so it usually appears instantly on click.
+  var answerHover = null;
+  showAnswerBtn.addEventListener('pointerenter', function() {
+    var card = filteredCards[currentIndex];
+    if (!card || card.answerLoaded) return;
+    answerHover = setTimeout(function() { loadAnswer(card).catch(function() {}); }, 250);
+  });
+  showAnswerBtn.addEventListener('pointerleave', function() { clearTimeout(answerHover); });
   // Read-only hooks for Interview Practice (js/interview.js, admin beta).
   window.avineQB = {
     current: function() { return filteredCards[currentIndex] || null; },
