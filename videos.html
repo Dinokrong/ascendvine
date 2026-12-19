@@ -7,7 +7,7 @@
   <title>Avine — Video Library</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
-  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="theme.css?v=2">
   <style>
     .vl-page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
     .vl-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
@@ -84,9 +84,10 @@
     <div class="nav-right account-nav"><a href="profile.html">Profile</a></div>
   </nav>
 
-  <main class="vl-page">
+  <main class="vl-page page-main">
     <div class="vl-head">
-      <h1>Video Library</h1>
+      <div><span class="page-eyebrow">Modeling courses</span>
+      <h1 class="page-title">Video <em>Library</em></h1></div>
     </div>
     <div id="vl-root"><p class="vl-message">Loading…</p></div>
   </main>
