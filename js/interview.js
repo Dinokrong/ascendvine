@@ -98,6 +98,20 @@ const FINANCE_FIXES = [
   [/\bmo ?ick\b|\bmoic\b/gi, 'MOIC'], [/\be\.? ?p\.? ?s\.?\b/gi, 'EPS'],
 ];
 const fixFinance = (t) => FINANCE_FIXES.reduce((x, [re, to]) => x.replace(re, to), String(t || ''));
+// Apply the same fixes to timed words, joining two-word slips ("a creative" -> "accretive").
+function fixWords(words) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i], next = words[i + 1];
+    if (next && !w.inferred && !next.inferred) {
+      const pair = w.w + ' ' + next.w, fixed = fixFinance(pair);
+      if (fixed !== pair && !fixed.includes(' ')) { out.push({ ...w, w: fixed, e: next.e }); i++; continue; }
+      if (/^p$/i.test(w.w) && /^\.?e\.?[,.]?$/i.test(next.w)) { out.push({ ...w, w: 'P/E' + (/[,.]$/.test(next.w) ? next.w.slice(-1) : ''), e: next.e }); i++; continue; }
+    }
+    out.push({ ...w, w: w.inferred ? w.w : fixFinance(w.w) });
+  }
+  return out;
+}
 const norm = (s) => ' ' + fixFinance(s).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ') + ' ';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -168,6 +182,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .iv-results details { border: 1px solid var(--border); border-radius: 8px; padding: .55rem .75rem; }
   .iv-results summary { cursor: pointer; font-size: .88rem; font-weight: 500; }
   .iv-results textarea { width: 100%; min-height: 120px; margin-top: .55rem; border: 1px solid var(--border); border-radius: 6px; padding: .55rem; font: inherit; font-size: .88rem; line-height: 1.5; resize: vertical; box-sizing: border-box; }
+  .iv-stat.sev0 { background: #eef6f0; border-color: #cfe5d6; }
+  .iv-stat.sev1 { background: #fff8db; border-color: #efd98a; }
+  .iv-stat.sev2 { background: #fff0e0; border-color: #f0bf88; }
+  .iv-stat.sev3 { background: #fdeceb; border-color: #eeaaa6; }
+  .iv-read { margin-top: .55rem; font-size: .95rem; line-height: 1.9; max-height: 220px; overflow: auto; padding: .15rem .1rem; }
+  .iv-read span { border-radius: 4px; padding: .05rem .12rem; cursor: pointer; transition: background .12s; }
+  .iv-read span:hover { background: #f1eee9; }
+  .iv-read span.fill { color: #b42318; background: #fdeceb; font-weight: 600; }
+  .iv-read span.fill.guess { font-style: italic; }
+  .iv-read span.cur { background: #1f1d1a; color: #fff; font-weight: 600; }
+  .iv-read span.fill.cur { background: #b42318; color: #fff; }
   .iv-ref { margin-top: .55rem; font-size: .88rem; line-height: 1.55; white-space: pre-wrap; }
   .iv-foot { display: flex; gap: .6rem; justify-content: flex-end; flex-wrap: wrap; }
   @media (max-width: 560px) { .iv-in { padding: .9rem; } .iv-q { font-size: 1rem; } }
@@ -223,9 +248,11 @@ dlg.innerHTML = `<div class="iv-in">
     </section>
     <section id="iv-improve" hidden><h3>How to improve</h3><ul class="iv-tips" id="iv-tips"></ul></section>
     <details id="iv-tx-box"><summary>Your transcript</summary>
-      <textarea id="iv-tx" placeholder="Your words will appear here. You can also type or paste your answer."></textarea>
-      <div class="iv-row" style="margin-top:.45rem"><p class="iv-note iv-grow">Fix any misheard words, then re-check. Filler words are often left out by the transcriber, so that count is an estimate.</p>
-        <button type="button" class="iv-btn" id="iv-recheck">Re-check</button></div>
+      <div class="iv-read" id="iv-read"></div>
+      <textarea id="iv-tx" placeholder="Your words will appear here. You can also type or paste your answer." hidden></textarea>
+      <div class="iv-row" style="margin-top:.45rem"><p class="iv-note iv-grow" id="iv-tx-note">Press play on your video: each word lights up as you say it, and filler words are in red (italic ones are “uh” sounds we heard between words). Click a word to jump there.</p>
+        <button type="button" class="iv-btn" id="iv-edit">Edit</button>
+        <button type="button" class="iv-btn" id="iv-recheck" hidden>Re-check</button></div>
     </details>
     <details id="iv-ref-box"><summary>Model answer</summary><div class="iv-ref" id="iv-ref">Loading…</div></details>
     <div class="iv-foot">
@@ -243,7 +270,7 @@ let worker = null, modelReady = false, jobId = 0;
 const jobs = {};
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL('./interview-worker.js?v=2', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./interview-worker.js?v=3', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (data.type === 'progress') {
       $('iv-model').textContent = 'Getting speech recognition ready (first time only): ' + Math.round(data.loaded / data.total * 100) + '%';
@@ -285,7 +312,8 @@ async function toSpeechSamples(blob) {
 let card = null, stream = null, audioCtx = null, analyser = null, meterRaf = 0;
 let recorders = [], chunks = { av: [], a: [] }, levels = [], tick = 0, prepTick = 0;
 let startedAt = 0, duration = 120, recording = false, attempt = 0, playUrl = '';
-let result = null; // { seconds, firstSpeech, lastSpeech, pauses }
+let result = null; // { seconds, firstSpeech, lastSpeech, pauses, eye }
+let timedWords = null, timedText = '', readRaf = 0, eyeSamples = [];
 
 function stopStream() {
   cancelAnimationFrame(meterRaf);
@@ -307,7 +335,8 @@ function dropRecording() {
 function cleanup() {
   attempt++; // any transcription still running is ignored
   clearTimers(); dropRecording(); stopStream();
-  result = null;
+  cancelAnimationFrame(readRaf);
+  result = null; timedWords = null; timedText = ''; eyeSamples = [];
 }
 
 function level() {
@@ -404,11 +433,13 @@ function startRecording() {
     return;
   }
   recording = true;
+  eyeSamples = [];
   startedAt = performance.now();
   show('rec');
   tick = setInterval(() => {
     const t = (performance.now() - startedAt) / 1000;
     levels.push(level());
+    if (levels.length % 2 === 0) sampleEyes(t);
     $('iv-rec-t').textContent = mmss(t);
     $('iv-left').textContent = mmss(Math.max(0, duration - t)) + ' left';
     $('iv-bar-fill').style.width = Math.min(100, t / duration * 100) + '%';
@@ -442,8 +473,10 @@ async function finish() {
   const play = $('iv-play');
   play.src = playUrl;
   show('done');
-  result = { seconds, ...speechTiming(levels) };
+  result = { seconds, ...speechTiming(levels), eye: eyeSummary(eyeSamples) };
   $('iv-tx').value = '';
+  timedWords = null; timedText = '';
+  showTranscriptEditor(false);
   $('iv-tx-box').open = false;
   $('iv-ref-box').open = false;
   renderFeedback();
@@ -451,6 +484,7 @@ async function finish() {
 
   if (result.firstSpeech == null) {
     setStatus('');
+    showTranscriptEditor(true);
     $('iv-tx-box').open = true;
     return;
   }
@@ -461,15 +495,113 @@ async function finish() {
     if (!modelReady) setStatus('Getting speech recognition ready, then transcribing…', true);
     const out = await transcribe(samples);
     if (mine !== attempt) return;
-    $('iv-tx').value = fixFinance(out.text || '').trim();
+    timedWords = fixWords(out.words || []);
+    timedText = timedWords.map((x) => x.w).join(' ');
+    $('iv-tx').value = timedText || fixFinance(out.text || '').trim();
     $('iv-tx-box').open = true;
     setStatus('');
     renderFeedback();
   } catch {
     if (mine !== attempt) return;
     setStatus('Couldn’t transcribe this recording. Type or paste your answer below to check it.');
+    showTranscriptEditor(true);
     $('iv-tx-box').open = true;
   }
+}
+
+// ---------- Read-along transcript ----------
+const FILLER_WORD = /^(?:u+m+|u+h+|a+h+|e+r+m*|h+m+|m+h*m+|basically|actually|literally)$/i;
+function fillerFlags(tokens) {
+  const bare = tokens.map((t) => t.toLowerCase().replace(/[^a-z']/g, ''));
+  return tokens.map((t, i) => {
+    const b = bare[i];
+    if (FILLER_WORD.test(b)) return true;
+    if (b === 'like' && (/,$/.test(t) || /,$/.test(tokens[i - 1] || '') || i === 0)) return true; // "like," as a pause
+    if (b === 'you' && bare[i + 1] === 'know' && /[,.]$/.test(tokens[i + 1] || '')) return true;
+    if (b === 'know' && bare[i - 1] === 'you' && /[,.]$/.test(t)) return true;
+    return false;
+  });
+}
+function renderReadAlong() {
+  const box = $('iv-read');
+  const text = $('iv-tx').value.trim();
+  const timed = timedWords && text === timedText;
+  const items = timed ? timedWords : text.split(/\s+/).filter(Boolean).map((w) => ({ w }));
+  const flags = fillerFlags(items.map((x) => x.w));
+  box.innerHTML = items.length
+    ? items.map((x, i) => `<span data-i="${i}" class="${flags[i] || x.inferred ? 'fill' : ''}${x.inferred ? ' guess' : ''}"${x.inferred ? ' title="An “uh” sound we heard between words"' : ''}>${esc(x.inferred ? 'uh…' : x.w)}</span>`).join(' ')
+    : '<em style="color:var(--text-muted)">No words yet. Click Edit to type your answer.</em>';
+  box.dataset.timed = timed ? '1' : '';
+  $('iv-tx-note').textContent = timed
+    ? 'Press play on your video: each word lights up as you say it, and filler words are in red (italic “uh…” = a hesitation sound we heard between words). Click a word to jump there.'
+    : 'Filler words are in red. Click Edit to fix any misheard words, then Re-check.';
+}
+function showTranscriptEditor(on) {
+  $('iv-tx').hidden = !on; $('iv-read').hidden = on;
+  $('iv-recheck').hidden = !on; $('iv-edit').hidden = on;
+  if (!on) renderReadAlong();
+}
+function followPlayback() {
+  cancelAnimationFrame(readRaf);
+  const play = $('iv-play'), box = $('iv-read');
+  let last = -1;
+  const step = () => {
+    if (box.dataset.timed && timedWords) {
+      const t = play.currentTime;
+      let i = -1;
+      for (let k = 0; k < timedWords.length; k++) { if (timedWords[k].s <= t + 0.05) i = k; else break; }
+      if (i >= 0 && t > timedWords[i].e + 0.6) i = -1; // silence after a word: nothing lit
+      if (i !== last) {
+        box.querySelector('span.cur')?.classList.remove('cur');
+        const el = i >= 0 ? box.querySelector('span[data-i="' + i + '"]') : null;
+        if (el) { el.classList.add('cur'); const top = el.offsetTop - box.offsetTop; if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 30) box.scrollTop = top - 40; }
+        last = i;
+      }
+    }
+    if (!play.paused && !play.ended) readRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+
+// ---------- Eye contact (camera only, runs on this device) ----------
+// Google MediaPipe Face Landmarker (Apache-2.0). We only keep "looking at camera: yes/no" a few times a second;
+// no pictures or face data are stored or sent anywhere.
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
+let faceLoad = null, face = null;
+function loadFace() {
+  if (!faceLoad) faceLoad = (async () => {
+    const vision = await import(MP + '/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const opts = (delegate) => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate }, runningMode: 'VIDEO', numFaces: 1 });
+    try { face = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch { face = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    return face;
+  })().catch(() => { faceLoad = null; return null; });
+  return faceLoad;
+}
+function sampleEyes(t) {
+  const video = $('iv-live');
+  if (!face || !$('iv-cam').checked || video.readyState < 2) return;
+  let res;
+  try { res = face.detectForVideo(video, performance.now()); } catch { return; }
+  const lm = res && res.faceLandmarks && res.faceLandmarks[0];
+  if (!lm) { eyeSamples.push({ t, face: false, looking: false }); return; }
+  const ratio = (p, a, b) => (p.x - a.x) / ((b.x - a.x) || 1e-6);
+  const yaw = ratio(lm[1], lm[33], lm[263]);                               // nose between the outer eye corners
+  const eyeY = (lm[33].y + lm[263].y) / 2;
+  const pitch = (lm[1].y - eyeY) / ((lm[152].y - eyeY) || 1e-6);          // nose between eye line and chin
+  const irisL = ratio(lm[468], lm[33], lm[133]), irisR = ratio(lm[473], lm[362], lm[263]);
+  const iris = (irisL + irisR) / 2;
+  const looking = yaw > 0.36 && yaw < 0.64 && pitch > 0.2 && pitch < 0.62 && iris > 0.36 && iris < 0.64;
+  eyeSamples.push({ t, face: true, looking });
+}
+function eyeSummary(samples) {
+  if (!samples.length) return null;
+  const faced = samples.filter((x) => x.face);
+  return {
+    looking: Math.round(samples.filter((x) => x.looking).length / samples.length * 100),
+    offFrame: Math.round((samples.length - faced.length) / samples.length * 100),
+  };
 }
 
 // Silence vs. talking from the mic level sampled every 0.1 s.
@@ -574,7 +706,21 @@ function renderFeedback() {
     ['Filler words (est.)', fillers == null ? '—' : String(fillers)],
     ['Words', words ? String(words) : '—'],
   ];
-  $('iv-stats').innerHTML = stats.map(([k, v]) => `<div class="iv-stat"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  // Colour: green = good, yellow / orange / red = mild / clear / big issue.
+  // Rate per minute, treating very short answers as 30 s so one “uh” in 10 seconds isn't called “lots”.
+  const perMin = fillers != null && words ? fillers / (Math.max(talk, 30) / 60) : null;
+  const sev = {
+    'Filler words (est.)': perMin == null ? null : perMin < 2 ? 0 : perMin < 4 ? 1 : perMin < 7 ? 2 : 3,
+    'Speaking speed': !wpm ? null : (wpm >= 120 && wpm <= 170) ? 0 : (wpm >= 105 && wpm <= 190) ? 1 : (wpm >= 90 && wpm <= 210) ? 2 : 3,
+  };
+  const eye = result.eye;
+  if (eye) {
+    const away = eye.offFrame > 50;
+    stats.push(['Eye contact (est.)', away ? 'Face not in view' : eye.looking + '% of the time']);
+    sev['Eye contact (est.)'] = away ? 3 : eye.looking >= 70 ? 0 : eye.looking >= 50 ? 1 : eye.looking >= 30 ? 2 : 3;
+  }
+  $('iv-stats').innerHTML = stats.map(([k, v]) => `<div class="iv-stat${sev[k] != null ? ' sev' + sev[k] : ''}"${k === 'Filler words (est.)' && perMin != null ? ' title="' + perMin.toFixed(1) + ' per minute"' : ''}><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  if ($('iv-tx').hidden) renderReadAlong(); // keep the read-along in step with the text
 
   // Key terms: which finance terms from the model answer you also used.
   const tips = [];
@@ -620,7 +766,7 @@ function renderFeedback() {
     else delivery.push('Good pace: ' + wpm + ' words per minute is in the comfortable 120–170 range.');
   }
   if (fillers != null && words) {
-    const perMin = talk > 0 ? fillers / (talk / 60) : 0;
+    const perMin = fillers / (Math.max(talk, 30) / 60);
     if (perMin > 6) delivery.push('Lots of filler words (about ' + fillers + '). Replace “um”, “like” and “you know” with a short silent pause; it sounds more confident.');
     else if (perMin > 3) delivery.push('A few filler words (about ' + fillers + '). Try pausing silently instead of saying “um” or “like”.');
     else delivery.push('Very few filler words. Nice and clean.');
@@ -628,6 +774,12 @@ function renderFeedback() {
   if (result.pauses >= 3) tips.push(result.pauses + ' pauses longer than ' + LONG_PAUSE_S + ' seconds. Outline your answer in your head first (for example, three steps) so you know what comes next.');
   if (result.firstSpeech != null && result.firstSpeech > 5) tips.push('You took ' + result.firstSpeech.toFixed(0) + ' seconds to start. In a live interview, open with a one-line summary while you collect your thoughts.');
   if (result.firstSpeech == null) tips.push('We didn’t hear any speech. Check that the right microphone is selected, or type your answer in the transcript box.');
+  if (eye) {
+    if (eye.offFrame > 25) delivery.push('Your face was out of frame about ' + eye.offFrame + '% of the time. Sit centred with your head and shoulders in view.');
+    else if (eye.looking < 50) delivery.push('You looked at the camera about ' + eye.looking + '% of the time. Look at the lens, not your own face on screen. A sticky note next to the camera helps.');
+    else if (eye.looking < 70) delivery.push('Decent eye contact (' + eye.looking + '%). Try to hold your gaze on the camera when you make your main point.');
+    else delivery.push('Strong eye contact: you looked at the camera about ' + eye.looking + '% of the time.');
+  }
   const all = tips.slice(0, 3).concat(delivery);
   if (result.firstSpeech != null) all.push('Go back and rewatch your video above. Check your facial expression, eye contact with the camera, and posture. Do you look calm and engaged?');
   $('iv-improve').hidden = !all.length;
@@ -645,6 +797,7 @@ function open() {
   show('setup');
   dlg.showModal();
   getWorker();
+  loadFace();
   startPreview();
 }
 
@@ -656,7 +809,24 @@ $('iv-cam').addEventListener('change', startPreview);
 $('iv-start').addEventListener('click', startPrep);
 $('iv-finish').addEventListener('click', () => (recording ? finish() : startRecording()));
 $('iv-restart').addEventListener('click', startRecording);
-$('iv-recheck').addEventListener('click', renderFeedback);
+$('iv-recheck').addEventListener('click', () => { renderFeedback(); if ($('iv-tx').value.trim()) showTranscriptEditor(false); });
+$('iv-edit').addEventListener('click', () => { showTranscriptEditor(true); $('iv-tx').focus(); });
+$('iv-read').addEventListener('click', (e) => {
+  const el = e.target.closest('span[data-i]');
+  if (!el || !timedWords || !$('iv-read').dataset.timed) return;
+  const play = $('iv-play');
+  play.currentTime = Math.max(0, timedWords[Number(el.dataset.i)].s - 0.15);
+  play.play().catch(() => {});
+});
+$('iv-play').addEventListener('play', followPlayback);
+$('iv-play').addEventListener('seeked', followPlayback);
+// Recorded WebM files often report an unknown length, which breaks jumping around; this makes the browser measure it once.
+$('iv-play').addEventListener('loadedmetadata', function fixLength() {
+  const v = $('iv-play');
+  if (v.duration !== Infinity) return;
+  v.currentTime = 1e7;
+  v.addEventListener('timeupdate', function back() { v.removeEventListener('timeupdate', back); v.currentTime = 0; });
+});
 $('iv-again').addEventListener('click', () => { cleanup(); show('setup'); startPreview(); });
 window.addEventListener('pagehide', cleanup);
 
