@@ -176,13 +176,19 @@ function cassette(c) {
 function renderShelf() {
   course = null;
   const url = new URL(location.href); url.searchParams.delete('course'); history.replaceState(null, '', url);
-  root.innerHTML = '<div class="vl-stage"><div class="vl-shelf">' + courseList().map(cassette).join('') + '</div></div>';
+  // A tall bookcase, 3 tapes per shelf. Extra empty shelves run past the bottom of the page,
+  // so you only ever see part of the bookcase.
+  const tapes = courseList().map(cassette);
+  const rows = Math.max(1, Math.ceil(tapes.length / 3)) + 3;
+  let html = '';
+  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf">' + tapes.slice(r * 3, r * 3 + 3).join('') + '</div>';
+  root.innerHTML = '<div class="vl-stage">' + html + '</div>';
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Same moves as the Past Work folders: the tape glides to the middle, spins up and zooms in, then the course opens.
 function openCourse(name, fromEl) {
   const go = () => { buildCourseView(); chooseCourse(name); window.scrollTo({ top: 0 }); };
-  const shelf = fromEl && fromEl.closest('.vl-shelf');
+  const shelf = fromEl && fromEl.closest('.vl-stage');
   if (!shelf || calm()) { go(); return; }
   const r = fromEl.getBoundingClientRect(), box = shelf.getBoundingClientRect();
   fromEl.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
@@ -200,7 +206,7 @@ function closeCourse() {
   setTimeout(() => {
     renderShelf();
     window.scrollTo({ top: 0 });
-    const shelf = root.querySelector('.vl-shelf');
+    const shelf = root.querySelector('.vl-stage');
     const t = [...shelf.querySelectorAll('[data-course]')].find((x) => x.dataset.course === name);
     if (!t) return;
     const r = t.getBoundingClientRect(), box = shelf.getBoundingClientRect();
@@ -247,7 +253,7 @@ function buildCourseView() {
 
 
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('.vl-shelf [data-course]');
+  const t = e.target.closest('.vl-stage [data-course]');
   if (t && !t.closest('.focusing')) openCourse(t.dataset.course, t);
 });
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player')) e.preventDefault(); });
