@@ -76,6 +76,8 @@
           link('quiz-admin.html', 'Manage Quizzes'),
           link('question-reports.html', 'Question Reports')
         ]);
+      } else if (has('president')) {
+        roleMenu = navMenu('President', [link('admin.html', 'Groups')]);
       } else if (has('senior')) {
         roleMenu = navMenu('Senior', [
           link('quiz-release.html', 'Release Quizzes'),

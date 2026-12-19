@@ -25,7 +25,7 @@
       <div>
         <div class="home-eyebrow">Account administration</div>
         <h1>Members &amp; <em>Groups</em></h1>
-        <p>Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.</p>
+        <p id="admin-intro">Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.</p>
       </div>
       <div class="admin-semester-wrap">
         <label class="admin-semester-picker">
@@ -39,7 +39,7 @@
 
     <div class="account-message" id="admin-message" role="status" aria-live="polite"></div>
 
-    <section class="admin-section">
+    <section class="admin-section" id="pending-section">
       <h2>Pending account requests</h2>
       <div id="pending-list" class="admin-list"></div>
     </section>
@@ -109,8 +109,10 @@
         <label class="member-card-wide">Group<select id="mc-group"></select>
           <small id="mc-group-note"></small></label>
       </div>
+      <p class="member-card-wide mc-president-note" id="mc-president-note" hidden></p>
       <footer class="member-card-foot">
         <button type="button" class="admin-action danger" id="mc-delete">Delete member</button>
+        <button type="button" class="admin-action secondary" id="mc-handover" hidden>Make President…</button>
         <span></span>
         <button type="button" class="admin-action secondary" id="mc-cancel">Cancel</button>
         <button type="submit" class="admin-action" id="mc-save">Save changes</button>
@@ -122,7 +124,11 @@
   <script type="module">
     import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
-    const ROLES = ['admin', 'senior', 'vp', 'associate', 'analyst', 'general'];
+    const ROLES = ['admin', 'president', 'senior', 'vp', 'associate', 'analyst', 'general'];
+    // My role in each semester I can manage: 'admin' (everything) or 'president' (groups only).
+    const myRoleBySemester = {};
+    let myId = null;
+    const isAdminHere = () => myRoleBySemester[semesterSelect.value] === 'admin';
     const message = document.getElementById('admin-message');
     const semesterSelect = document.getElementById('semester-select');
     let profiles = [];
@@ -162,7 +168,7 @@
     }
 
     function roleLabel(role) {
-      return { admin: 'Admin', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[role] || role;
+      return { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[role] || role;
     }
 
     function roleOptions(selected) {
@@ -187,15 +193,17 @@
 
     async function loadSemesters() {
       const user = await requireApprovedUser();
-      // Only my own Admin roles (Admins can see every Admin's rows, which listed each semester once per Admin).
+      myId = user.id;
+      // Only my own Admin / President roles (Admins can see every Admin's rows, which listed each semester once per Admin).
       const { data, error } = await supabase
         .from('semester_memberships')
         .select('semester_id, role, semesters(name, is_active, starts_on)')
-        .eq('role', 'admin')
+        .in('role', ['admin', 'president'])
         .eq('user_id', user.id);
 
       if (error) throw error;
-      if (!data?.length) throw new Error('This page requires an Admin role.');
+      if (!data?.length) throw new Error('This page requires an Admin or President role.');
+      data.forEach(item => { myRoleBySemester[item.semester_id] = item.role; });
 
       const seen = new Set();
       const semesters = data
@@ -225,9 +233,21 @@
       for (const result of results) if (result.error) throw result.error;
       [profiles, memberships, groups, groupMemberships] = results.map(result => result.data || []);
 
+      applyAccess();
       renderPending();
       renderGroups();
       renderRoster();
+    }
+
+    // Presidents manage groups only; Admins see everything.
+    function applyAccess() {
+      const admin = isAdminHere();
+      document.getElementById('pending-section').hidden = !admin;
+      document.getElementById('new-semester-btn').hidden = !admin;
+      document.getElementById('admin-intro').textContent = admin
+        ? 'Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.'
+        : 'As President you can create and edit groups and drag Vice Presidents, Associates, and Analysts between them. Admins handle accounts and roles.';
+      syncMakeCurrent();
     }
 
     function renderPending() {
@@ -437,6 +457,16 @@
       document.getElementById('mc-year').value = profile.graduation_year || '';
       document.getElementById('mc-role').innerHTML = (role ? '' : '<option value="" selected>No role this semester</option>') + roleOptions(role);
       fillGroupSelect(role, groupOf(profile.id));
+      // Presidents can move people between groups but can't edit profiles, roles, or delete accounts.
+      const admin = isAdminHere();
+      ['mc-first', 'mc-last', 'mc-year'].forEach(id => { document.getElementById(id).readOnly = !admin; });
+      document.getElementById('mc-role').disabled = !admin;
+      document.getElementById('mc-delete').hidden = !admin;
+      const canHandOver = !admin && profile.id !== myId && role && !['admin', 'president'].includes(role);
+      document.getElementById('mc-handover').hidden = !canHandOver;
+      const note = document.getElementById('mc-president-note');
+      note.hidden = admin;
+      note.textContent = 'Only Admins can change roles or profiles. You can move people between groups.';
       memberDialog.showModal();
     }
 
@@ -498,6 +528,17 @@
         save.disabled = false;
         save.textContent = 'Save changes';
       }
+    });
+
+    document.getElementById('mc-handover').addEventListener('click', async () => {
+      const profile = byId(cardUser);
+      const name = displayName(profile);
+      if (!confirm('Make ' + name + ' the President?\n\nYou will stop being President and become a Senior this semester. Only an Admin can undo this.')) return;
+      memberDialog.close();
+      const { error } = await supabase.rpc('president_hand_over', { target_semester: semesterSelect.value, new_president: profile.id });
+      if (error) { showMessage(error.message || 'Could not hand over the presidency.'); return; }
+      alert(name + ' is now President. You are now a Senior.');
+      window.location.replace('home.html');
     });
 
     document.getElementById('mc-delete').addEventListener('click', async () => {
@@ -679,7 +720,7 @@
     const makeCurrentBtn = document.getElementById('make-current-btn');
     function syncMakeCurrent() {
       const option = semesterSelect.selectedOptions[0];
-      makeCurrentBtn.hidden = !option || option.textContent.endsWith(' (current)');
+      makeCurrentBtn.hidden = !isAdminHere() || !option || option.textContent.endsWith(' (current)');
     }
     semesterSelect.addEventListener('change', () => { syncMakeCurrent(); refresh().catch(error => showMessage(error.message)); });
     makeCurrentBtn.addEventListener('click', async () => {
@@ -768,6 +809,6 @@
       document.querySelectorAll('.admin-section').forEach(section => section.hidden = true);
     }
   </script>
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

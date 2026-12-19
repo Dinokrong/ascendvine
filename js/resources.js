@@ -8,10 +8,10 @@ const vframe = document.getElementById('rl-vframe');
 
 // Folder colors and names, in shelf order.
 const SHELVES = {
-  pitches:   { name: 'Stock Pitches' },
-  midterms:  { name: 'Midterm Presentations' },
-  weekly:    { name: 'Weekly Market Updates' },
-  templates: { name: 'Templates & Guides' },
+  pitches:   { name: 'Stock Pitches',         desc: 'End-of-semester pitches: each team picks a company, values it, and makes a buy or sell call with a price target.' },
+  midterms:  { name: 'Midterm Presentations', desc: 'Midterm deep dives: each team researches an industry or market theme and explains what drives it.' },
+  weekly:    { name: 'Weekly Market Updates', desc: 'Short weekly recaps of the markets and the news that moved them, prepared by members each week.' },
+  templates: { name: 'Templates & Guides',    desc: 'Resume and cover letter templates, presentation guides, and sample decks to start from.' },
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,8 +41,11 @@ function newest(list) {
   return [...list].sort((a, b) => (b.semester_order - a.semester_order) || String(b.file_date).localeCompare(String(a.file_date)));
 }
 
+const pageIntro = document.querySelector('.vl-sub');
+
 function renderShelf() {
   openShelf = null;
+  if (pageIntro) pageIntro.hidden = false;
   history.replaceState(null, '', location.pathname);
   const keys = Object.keys(SHELVES).filter((k) => rows.some((r) => r.shelf === k));
   root.innerHTML = '<div class="rl-stage"><div class="rl-shelf">' + keys.map((k) => {
@@ -85,10 +88,11 @@ function renderInside(term = '') {
 function openFolder(key, fromEl) {
   const go = () => {
     openShelf = key; semFilter = '';
+    if (pageIntro) pageIntro.hidden = true;
     history.replaceState(null, '', '?folder=' + key);
     root.innerHTML = '<div class="rl-inside" style="' + styleVars(key) + '">' +
       '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
-      '<h2>' + esc(SHELVES[key].name) + '</h2>' +
+      '<div class="rl-titles"><h2>' + esc(SHELVES[key].name) + '</h2><p class="rl-desc">' + esc(SHELVES[key].desc) + '</p></div>' +
       '<input type="search" class="rl-search" id="rl-search" placeholder="Search this folder…" aria-label="Search this folder"></div>' +
       '<div class="rl-chips" id="rl-chips"></div><div id="rl-files"></div></div>';
     renderInside();
