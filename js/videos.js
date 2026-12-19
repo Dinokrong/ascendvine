@@ -1,16 +1,15 @@
-// Video Library (beta, admins only): lessons play from Google Drive's viewer; files open in a viewer below.
+// Video Library (beta, admins only): lessons play from Google Drive's viewer; worksheets and PDFs download on click.
 // The list of lessons lives in the database (video_library), readable by admins only.
 import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
 
 const root = document.getElementById('vl-root');
-const viewer = document.getElementById('vl-viewer');
-const viewerFrame = document.getElementById('vl-viewer-frame');
-const viewerTitle = document.getElementById('vl-viewer-title');
 const WATCHED_KEY = 'avine-vl-watched';
 const LAST_KEY = 'avine-vl-last';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const preview = (id) => 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+// Worksheets and PDFs download straight away when clicked (videos stay view-only).
+const download = (id) => 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id);
 const watched = new Set(JSON.parse(localStorage.getItem(WATCHED_KEY) || '[]'));
 
 let lessons = [];   // videos in course order
@@ -18,8 +17,8 @@ let files = [];
 let current = -1;
 
 function fileButton(f) {
-  return '<button type="button" class="vl-file" data-file="' + esc(f.drive_id) + '">' +
-    '<span class="vl-ext ' + esc(f.ext) + '">' + esc(f.ext) + '</span>' + esc(f.title) + '</button>';
+  return '<a class="vl-file" href="' + download(f.drive_id) + '" rel="noopener noreferrer" download>' +
+    '<span class="vl-ext ' + esc(f.ext) + '">' + esc(f.ext) + '</span>' + esc(f.title) + '<span class="vl-dl">Download ↓</span></a>';
 }
 
 function renderFiles(lesson) {
@@ -81,14 +80,6 @@ function renderList(term = '') {
   }).join('') || '<p class="vl-none" style="padding:1rem">No lessons match.</p>';
 }
 
-function openFile(id) {
-  const f = files.find((x) => x.drive_id === id);
-  if (!f) return;
-  viewerTitle.textContent = f.title;
-  viewerFrame.src = preview(f.drive_id);
-  viewer.showModal();
-}
-
 async function start() {
   const user = await requireApprovedUser();
   if (!user) return;
@@ -107,17 +98,17 @@ async function start() {
 
   root.innerHTML =
     '<div class="vl-layout">' +
+      '<aside class="vl-side">' +
+        '<div class="vl-side-top"><p class="vl-course">Avine Foundation Modeling <span class="vl-progress" id="vl-progress"></span></p>' +
+        '<input type="search" class="vl-search" id="vl-search" placeholder="Search lessons…" aria-label="Search lessons"></div>' +
+        '<div class="vl-list" id="vl-list"></div>' +
+      '</aside>' +
       '<section>' +
         '<div class="vl-player" id="vl-frame-box"><div class="vl-empty">Pick a lesson</div></div>' +
         '<div class="vl-now"><h2 id="vl-title"></h2><div class="vl-nav"><button type="button" id="vl-prev">← Previous</button> <button type="button" id="vl-next">Next →</button></div></div>' +
         '<div class="vl-meta" id="vl-meta"></div>' +
         '<div class="vl-files" id="vl-files"></div>' +
       '</section>' +
-      '<aside class="vl-side">' +
-        '<div class="vl-side-top"><p class="vl-course">Avine Foundation Modeling <span class="vl-progress" id="vl-progress"></span></p>' +
-        '<input type="search" class="vl-search" id="vl-search" placeholder="Search lessons…" aria-label="Search lessons"></div>' +
-        '<div class="vl-list" id="vl-list"></div>' +
-      '</aside>' +
     '</div>';
 
   const last = lessons.findIndex((l) => l.drive_id === localStorage.getItem(LAST_KEY));
@@ -132,14 +123,8 @@ async function start() {
   });
   document.getElementById('vl-prev').addEventListener('click', () => play(current - 1, false));
   document.getElementById('vl-next').addEventListener('click', () => play(current + 1, false));
-  document.getElementById('vl-files').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-file]');
-    if (b) openFile(b.dataset.file);
-  });
 }
 
-document.getElementById('vl-viewer-close').addEventListener('click', () => viewer.close());
-viewer.addEventListener('close', () => { viewerFrame.src = 'about:blank'; });
-document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player, .vl-viewer')) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player')) e.preventDefault(); });
 
 start().catch(() => { root.innerHTML = '<p class="vl-message">Could not load the library. Please refresh.</p>'; });

@@ -14,7 +14,7 @@
     .vl-head h1 { margin: 0; font-size: 2rem; letter-spacing: -.02em; }
     .vl-beta { border-radius: 999px; padding: .15rem .6rem; background: var(--orange-tint); color: var(--orange-deeper); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .vl-sub { width: 100%; margin: .25rem 0 0; color: var(--text-muted); font-size: .95rem; }
-    .vl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
+    .vl-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
     .vl-player { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #111; box-shadow: 0 10px 30px rgba(17,17,17,.12); }
     .vl-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     .vl-player .vl-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: .95rem; }
@@ -28,7 +28,9 @@
     .vl-files h3 + .vl-file-list { margin-bottom: .9rem; }
     .vl-file-list { display: grid; gap: .4rem; }
     .vl-file { display: flex; align-items: center; gap: .65rem; width: 100%; border: 1px solid #eee; border-radius: 10px; padding: .55rem .75rem; background: #fafafa; font: inherit; font-size: .92rem; text-align: left; cursor: pointer; color: var(--text); }
+    .vl-file { text-decoration: none; }
     .vl-file:hover { border-color: var(--orange); background: #fffaf2; }
+    .vl-dl { margin-left: auto; color: var(--text-muted); font-size: .78rem; white-space: nowrap; }
     .vl-ext { flex: 0 0 auto; min-width: 2.6rem; border-radius: 6px; padding: .1rem .35rem; font-size: .68rem; font-weight: 700; text-align: center; text-transform: uppercase; }
     .vl-ext.xlsx { background: #e7f5ec; color: #17803d; }
     .vl-ext.pdf { background: #fdecec; color: #b42318; }
@@ -50,16 +52,10 @@
     .vl-lesson .vl-no { flex: 0 0 1.6rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
     .vl-lesson .vl-clip { margin-left: auto; color: var(--text-muted); font-size: .75rem; }
     .vl-lesson.watched .vl-no { color: #17803d; }
-    .vl-viewer { width: min(1100px, 94vw); height: 88vh; margin: auto; inset: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; }
-    .vl-viewer::backdrop { background: rgba(0,0,0,.55); }
-    .vl-viewer-bar { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; border-bottom: 1px solid var(--border); background: #fff; }
-    .vl-viewer-bar strong { flex: 1; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .vl-viewer-bar button { border: 1px solid var(--border); border-radius: 8px; padding: .35rem .8rem; background: #fff; font: inherit; cursor: pointer; }
-    .vl-viewer iframe { width: 100%; height: calc(100% - 50px); border: 0; }
     .vl-message { border: 1px dashed var(--border); border-radius: 16px; padding: 3rem 1.5rem; text-align: center; color: var(--text-muted); background: #fff; }
     @media (max-width: 900px) {
       .vl-layout { grid-template-columns: 1fr; }
-      .vl-side { position: static; max-height: 60vh; }
+      .vl-side { position: static; max-height: 60vh; order: 2; }
     }
   </style>
 </head>
@@ -76,17 +72,13 @@
   <main class="vl-page">
     <div class="vl-head">
       <h1>Video Library</h1><span class="vl-beta">Beta · Admins only</span>
-      <p class="vl-sub">Avine Foundation Modeling. Videos and files play here from Google Drive; they can't be downloaded.</p>
+      <p class="vl-sub">Avine Foundation Modeling. Videos play here from Google Drive and can't be downloaded. Worksheets and PDFs download when you click them.</p>
     </div>
     <div id="vl-root"><p class="vl-message">Loading…</p></div>
   </main>
 
-  <dialog class="vl-viewer" id="vl-viewer" aria-label="File viewer">
-    <div class="vl-viewer-bar"><strong id="vl-viewer-title"></strong><button type="button" id="vl-viewer-close">Close</button></div>
-    <iframe id="vl-viewer-frame" title="File preview" referrerpolicy="no-referrer"></iframe>
-  </dialog>
 
-  <script src="app.js?v=25"></script>
-  <script type="module" src="js/videos.js?v=1"></script>
+  <script src="app.js?v=26"></script>
+  <script type="module" src="js/videos.js?v=2"></script>
 </body>
 </html>
