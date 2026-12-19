@@ -52,16 +52,18 @@
     .vl-lesson .vl-no { flex: 0 0 1.6rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
     .vl-lesson .vl-clip { margin-left: auto; color: var(--text-muted); font-size: .75rem; }
     .vl-lesson.watched .vl-no { color: #17803d; }
-    .vl-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .85rem; margin-bottom: 1.4rem; }
-    .vl-course-card { display: flex; flex-direction: column; gap: .3rem; border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.1rem; background: #fff; font: inherit; text-align: left; color: var(--text); cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+    .vl-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; margin-bottom: 1.1rem; }
+    .vl-course-row { display: flex; align-items: center; gap: .6rem; }
+    .vl-course-row .vl-course-tag { margin-left: auto; white-space: nowrap; }
+    .vl-course-card { display: flex; flex-direction: column; justify-content: center; gap: .45rem; border: 1px solid var(--border); border-radius: 14px; padding: .7rem 1rem; background: #fff; font: inherit; text-align: left; color: var(--text); cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
     .vl-course-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(17,17,17,.07); }
     .vl-course-card.active { border-color: var(--orange); box-shadow: 0 0 0 3px var(--orange-tint); }
-    .vl-course-card strong { font-size: 1.02rem; letter-spacing: -.01em; }
+    .vl-course-card strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; letter-spacing: -.01em; }
     .vl-course-tag { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-deeper); }
     .vl-course-blurb { color: var(--text-muted); font-size: .85rem; }
-    .vl-course-bar { height: 5px; border-radius: 99px; background: #f0ece6; overflow: hidden; margin-top: .35rem; }
+    .vl-course-bar { flex: 1; height: 4px; border-radius: 99px; background: #f0ece6; overflow: hidden; }
     .vl-course-bar span { display: block; height: 100%; background: var(--orange); border-radius: 99px; }
-    .vl-course-pct { color: var(--text-muted); font-size: .75rem; }
+    .vl-course-pct { color: var(--text-muted); font-size: .72rem; white-space: nowrap; }
     .vl-course-card.soon { cursor: default; background: repeating-linear-gradient(135deg, #fff, #fff 10px, #faf8f5 10px, #faf8f5 20px); opacity: .75; }
     .vl-course-card.soon:hover { transform: none; box-shadow: none; }
     .vl-course-card.soon .vl-course-tag { color: var(--text-muted); }
@@ -92,6 +94,6 @@
 
 
   <script src="app.js?v=27"></script>
-  <script type="module" src="js/videos.js?v=3"></script>
+  <script type="module" src="js/videos.js?v=4"></script>
 </body>
 </html>
