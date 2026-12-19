@@ -152,7 +152,8 @@
 // The database sends at most 1,000 rows per request, so all batches are requested at the same time.
 function loadQuestionBank() {
   var PAGE = 1000;
-  var COLUMNS = 'id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai';
+  // Answers are not loaded here: each one is fetched when it's revealed (see loadAnswer).
+  var COLUMNS = 'id, question, topic, difficulty, type, firms, source, is_new, is_contributed';
   return import('./js/auth-client.js')
     .then(async function(auth) {
       function page(from, withCount) {
@@ -234,8 +235,44 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     hideAnswerBtn.style.display = 'none';
   }
 
+  // Answers come one at a time from the database, which counts them (daily limit for members).
+  var answerRequests = {};
+  function loadAnswer(card) {
+    if (card.answerLoaded) return Promise.resolve(card);
+    if (!answerRequests[card.id]) {
+      answerRequests[card.id] = import('./js/auth-client.js').then(async function(auth) {
+        var result = await auth.supabase.rpc('get_question_answer', { target_question: card.id });
+        if (result.error) throw result.error;
+        var row = (result.data || [])[0] || {};
+        card.answer = row.answer || '';
+        card.answer_ai = !!row.answer_ai;
+        card.answerLoaded = true;
+        return card;
+      }).finally(function() { delete answerRequests[card.id]; });
+    }
+    return answerRequests[card.id];
+  }
+  function answerError(error) {
+    var text = (error && error.message) || '';
+    return text.indexOf('DAILY_LIMIT') !== -1 ? text.replace(/^.*DAILY_LIMIT:\s*/, '') : 'Couldn\u2019t load the answer. Check your connection and try again.';
+  }
+  function fillCardAnswer(card) {
+    cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
+    cardAiNote.hidden = !(card.answer_ai && card.answer);
+  }
+
   function showAnswer() {
     if (reviewMode) showRatings();
+    var card = filteredCards[currentIndex];
+    if (card && !card.answerLoaded) {
+      cardAnswerText.textContent = 'Loading\u2026';
+      cardAiNote.hidden = true;
+      loadAnswer(card).then(function() {
+        if (filteredCards[currentIndex] === card) fillCardAnswer(card);
+      }, function(error) {
+        if (filteredCards[currentIndex] === card) cardAnswerText.textContent = answerError(error);
+      });
+    }
     cardAnswerSec.classList.add('visible');
     showAnswerBtn.style.display = 'none';
     hideAnswerBtn.style.display = 'inline-block';
@@ -263,8 +300,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     paintBookmark(card);
     cardContribBadge.hidden    = !card.is_contributed;
     cardQuestion.textContent   = card.question;
-    cardAnswerText.textContent = card.answer || 'No answer provided for this question.';
-    cardAiNote.hidden          = !(card.answer_ai && card.answer);
+    if (card.answerLoaded) fillCardAnswer(card);
+    else { cardAnswerText.textContent = ''; cardAiNote.hidden = true; }
     var source = sourceText(card);
     cardReported.textContent   = source ? 'Source: ' + source : '';
     cardReported.hidden        = !source;
@@ -366,8 +403,8 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           '<div class="gc-card-back">' +
             '<span class="gc-badge" style="color:' + tagColor + ';border-color:' + tagBorder + '">' + escHtml(card.topic || 'General') + '</span>' +
             '<p class="gc-answer-label">Answer</p>' +
-            '<p class="gc-answer">' + escHtml(card.answer || 'No answer provided.') + '</p>' +
-            (card.answer_ai && card.answer ? '<p class="gc-ai-note">&#10024; AI-generated answer. If it\u2019s wrong, please report it.</p>' : '') +
+            '<p class="gc-answer">' + (card.answerLoaded ? escHtml(card.answer || 'No answer provided.') : '') + '</p>' +
+            '<p class="gc-ai-note"' + (card.answerLoaded && card.answer_ai && card.answer ? '' : ' hidden') + '>&#10024; AI-generated answer. If it\u2019s wrong, please report it.</p>' +
             (sourceText(card) ? '<p class="gc-reported">Source: ' + escHtml(sourceText(card)) + '</p>' : '') +
             (fromDatabase ? '<button type="button" class="gc-report" data-report="' + card.id + '">Report question</button>' : '') +
           '</div>' +
@@ -377,6 +414,14 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
         var mark = e.target.closest('[data-bookmark]');
         if (mark) { e.stopPropagation(); toggleBookmark(Number(mark.dataset.bookmark)); return; }
         el.classList.toggle('flipped');
+        if (el.classList.contains('flipped') && !card.answerLoaded) {
+          var box = el.querySelector('.gc-answer');
+          box.textContent = 'Loading\u2026';
+          loadAnswer(card).then(function() {
+            box.textContent = card.answer || 'No answer provided.';
+            el.querySelector('.gc-ai-note').hidden = !(card.answer_ai && card.answer);
+          }, function(error) { box.textContent = answerError(error); });
+        }
       });
       gridContainer.appendChild(el);
     });
@@ -949,22 +994,43 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var text = addForm.elements.question.value.trim();
     if (text.length < 8) { similarBox.hidden = true; return; }
     var run = function() {
-      similarShown = findSimilar(text, 3, 0.3);
-      similarBox.hidden = !similarShown.length;
-      similarList.innerHTML = similarShown.map(function(match, i) {
-        var q = match.question;
-        var firms = (q.firms || []).filter(function(f) { return f && f !== 'Unspecified'; });
-        return '<li><p class="similar-q">' + escHtml(q.question) + '</p>' +
-          '<span class="similar-meta">' + (match.score >= 0.65 ? '<span class="similar-match">Very similar</span> · ' : '') +
-            escHtml(q.topic || 'General') + (firms.length ? ' · Reported at ' + escHtml(firms.slice(0, 3).join(', ')) + (firms.length > 3 ? ' +' + (firms.length - 3) : '') : '') + '</span>' +
-          '<button type="button" class="same-btn" data-similar="' + i + '">Same question</button></li>';
-      }).join('');
+      renderSimilar(findSimilar(text, 3, 0.3));
     };
     if (findSimilar) return run();
     import('./js/similar.js').then(function(lib) {
       findSimilar = lib.buildIndex(QUESTIONS);
       run();
     }).catch(function() { similarBox.hidden = true; });
+  }
+
+  function renderSimilar(list) {
+    similarShown = list;
+    similarBox.hidden = !similarShown.length;
+    similarList.innerHTML = similarShown.map(function(match, i) {
+      var q = match.question;
+      var firms = (q.firms || []).filter(function(f) { return f && f !== 'Unspecified'; });
+      return '<li><p class="similar-q">' + escHtml(q.question) + '</p>' +
+        '<span class="similar-meta">' + (match.meaning || match.score >= 0.65 ? '<span class="similar-match">Very similar</span> · ' : '') +
+          escHtml(q.topic || 'General') + (firms.length ? ' · Reported at ' + escHtml(firms.slice(0, 3).join(', ')) + (firms.length > 3 ? ' +' + (firms.length - 3) : '') : '') + '</span>' +
+        '<button type="button" class="same-btn" data-similar="' + i + '">Same question</button></li>';
+    }).join('');
+  }
+
+  // Before saving: check by meaning (Supabase's built-in model, free), which catches
+  // rewordings the word match misses ("Why banking?" vs "What draws you to IB?").
+  async function meaningMatches(text) {
+    try {
+      var auth = await import('./js/auth-client.js');
+      var call = auth.supabase.functions.invoke('similar-questions', { body: { text: text, count: 3 } });
+      var timeout = new Promise(function(resolve) { setTimeout(function() { resolve(null); }, 8000); });
+      var result = await Promise.race([call, timeout]);
+      if (!result || result.error || !result.data || !result.data.matches) return [];
+      var byId = {};
+      QUESTIONS.forEach(function(q) { byId[q.id] = q; });
+      return result.data.matches
+        .filter(function(m) { return byId[m.id]; })
+        .map(function(m) { return { question: byId[m.id], score: m.score, meaning: true }; });
+    } catch (e) { return []; }
   }
 
   addForm.elements.question.addEventListener('input', function() {
@@ -1061,7 +1127,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var auth = await import('./js/auth-client.js');
     var maxId = QUESTIONS.reduce(function(m, q) { return Math.max(m, q.id || 0); }, 0);
     var result = await auth.supabase.from('question_bank')
-      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai')
+      .select('id, question, topic, difficulty, type, firms, source, is_new, is_contributed')
       .eq('active', true).gt('id', maxId).order('id').limit(200);
     if (result.error || !result.data.length) return [];
     result.data.forEach(function(q) {
@@ -1087,7 +1153,7 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
   async function showSavedQuestion(id) {
     var auth = await import('./js/auth-client.js');
     var saved = await auth.supabase.from('question_bank')
-      .select('id, question, answer, topic, difficulty, type, firms, source, is_new, is_contributed, answer_ai').eq('id', id).maybeSingle();
+      .select('id, question, topic, difficulty, type, firms, source, is_new, is_contributed').eq('id', id).maybeSingle();
     if (!saved.data) return;
     saved.data.reported = saved.data.source;
     // The database counts the person who added it as its first interview.
@@ -1169,6 +1235,15 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           addForm.dataset.confirmedNew = f.question.value;
           refreshSimilar();
           addError.textContent = 'Someone just added a question like this (shown under Question). If it\u2019s the same, click Same question. If not, click Add question again.';
+          return;
+        }
+        addSubmit.textContent = 'Checking\u2026';
+        var shownIds = similarShown.map(function(m) { return m.question.id; });
+        var byMeaning = (await meaningMatches(f.question.value)).filter(function(m) { return shownIds.indexOf(m.question.id) === -1; });
+        if (byMeaning.length) {
+          addForm.dataset.confirmedNew = f.question.value;
+          renderSimilar(byMeaning.concat(similarShown).slice(0, 4));
+          addError.textContent = 'This looks like a question already in the bank (shown under Question). If it\u2019s the same, click Same question. If not, click Add question again.';
           return;
         }
       }

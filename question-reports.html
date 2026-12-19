@@ -94,6 +94,11 @@
       <p class="qr-summary" id="qr-summary"></p>
       <section class="qr-list" id="qr-list"></section>
     </details>
+    <details class="qr-fold" data-fold="readers" open>
+      <summary><h2 class="qr-heading">Heavy answer readers</h2><span class="qr-badge" id="count-readers">…</span></summary>
+      <p class="qr-summary" id="readers-summary">Members who hit the daily limit (400 answers) or opened 60+ answers within 10 minutes in the last 14 days. That pace usually means copying rather than studying.</p>
+      <section class="qr-list" id="readers-list"></section>
+    </details>
     <details class="qr-fold" data-fold="duplicates" open>
       <summary><h2 class="qr-heading">Possible duplicates</h2><span class="qr-badge" id="count-duplicates">…</span></summary>
       <p class="qr-summary" id="dup-summary">Checking member-added questions against the bank…</p>
@@ -308,6 +313,7 @@
     const dupSummary = document.getElementById('dup-summary');
     let dupPairs = [];
 
+    const MEANING_MIN = 0.94;
     async function loadDuplicates() {
       const bank = [];
       for (let from = 0; ; from += 1000) {
@@ -337,7 +343,18 @@
           pairs.set(key, { key, older, newer, score: match.score });
         });
       });
-      dupPairs = [...pairs.values()].sort((a, b) => b.score - a.score).slice(0, 40);
+      // Also pairs with the same meaning but different wording (Supabase's built-in model).
+      const byId = new Map(bank.map(q => [q.id, q]));
+      const meaning = await supabase.rpc('admin_meaning_duplicates', { min_score: MEANING_MIN });
+      (meaning.data || []).forEach(row => {
+        const key = row.question_a + '-' + row.question_b;
+        const older = byId.get(row.question_a), newer = byId.get(row.question_b);
+        if (!older || !newer || skip.has(key)) return;
+        const existing = pairs.get(key);
+        if (existing) existing.meaning = true;
+        else pairs.set(key, { key, older, newer, score: row.score, meaning: true, meaningOnly: true });
+      });
+      dupPairs = [...pairs.values()].sort((a, b) => (b.meaning - a.meaning) || b.score - a.score).slice(0, 40);
       dupPairs.forEach(pair => { pair.older.interviews = interviews[pair.older.id] || 0; pair.newer.interviews = interviews[pair.newer.id] || 0; });
       renderDuplicates();
     }
@@ -363,7 +380,7 @@
       }
       dupList.innerHTML = dupPairs.map(pair =>
         '<article class="qr-card" data-key="' + pair.key + '">' +
-          '<div class="qr-meta"><span class="dup-score">' + Math.round(pair.score * 100) + '% match</span></div>' +
+          '<div class="qr-meta"><span class="dup-score">' + (pair.meaningOnly ? 'Same meaning' : Math.round(pair.score * 100) + '% word match' + (pair.meaning ? ' · same meaning' : '')) + '</span></div>' +
           '<div class="dup-pair">' + dupSide(pair.older, 'A') + dupSide(pair.newer, 'B') + '</div>' +
           '<div class="qr-actions">' +
             '<button type="button" class="qr-button primary" data-dup="keep-a">Keep A, merge B into it</button>' +
@@ -398,6 +415,25 @@
         showMessage(error.message || 'Could not do that.', 'error');
       }
     });
+
+    // ---------- Heavy answer readers (possible copying) ----------
+    async function loadReaders() {
+      const listEl = document.getElementById('readers-list');
+      const { data, error } = await supabase.rpc('admin_answer_alerts', { days: 14 });
+      if (error) { setCount('readers', '!'); listEl.innerHTML = '<div class="qr-empty">Could not load: ' + esc(error.message) + '</div>'; return; }
+      const rows = data || [];
+      setCount('readers', new Set(rows.map(r => r.user_id)).size);
+      if (!rows.length) { listEl.innerHTML = '<div class="qr-empty">Nobody has read unusually fast in the last 14 days.</div>'; return; }
+      const time = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      listEl.innerHTML = rows.map(r =>
+        '<article class="qr-card"><div class="qr-meta">' +
+          (r.hit_limit ? '<span class="qr-removed">Hit daily limit</span>' : '') +
+          (r.fastest_10min >= 60 ? '<span class="qr-count">' + r.fastest_10min + ' answers in 10 min</span>' : '') +
+          '<span>' + esc(new Date(r.day + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span></div>' +
+          '<p class="qr-by"><b>' + esc(r.member_name || 'Member') + '</b> · ' + esc(r.member_email || '') +
+          ' · opened <b>' + r.opened + '</b> answers between ' + time(r.first_at) + ' and ' + time(r.last_at) + '</p></article>'
+      ).join('');
+    }
 
     // ---------- Foldable sections (remembered on this device) ----------
     function setCount(name, value) {
@@ -558,11 +594,11 @@
         .select('role').eq('user_id', user.id).eq('role', 'admin').limit(1);
       if (error) throw error;
       if (!data?.length) throw new Error('This page requires an Admin role.');
-      await Promise.all([renderImportPanel(), loadReports(), loadSubmissions(), loadDuplicates().catch(error => { setCount('duplicates', '!'); dupSummary.textContent = 'Could not check for duplicates: ' + (error.message || 'error'); })]);
+      await Promise.all([renderImportPanel(), loadReports(), loadReaders(), loadSubmissions(), loadDuplicates().catch(error => { setCount('duplicates', '!'); dupSummary.textContent = 'Could not check for duplicates: ' + (error.message || 'error'); })]);
     } catch (error) {
       showMessage(error.message || 'Unable to load question reports.', 'error');
     }
   </script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
