@@ -308,6 +308,7 @@
     const dupSummary = document.getElementById('dup-summary');
     let dupPairs = [];
 
+    const MEANING_MIN = 0.9;
     async function loadDuplicates() {
       const bank = [];
       for (let from = 0; ; from += 1000) {
@@ -337,7 +338,18 @@
           pairs.set(key, { key, older, newer, score: match.score });
         });
       });
-      dupPairs = [...pairs.values()].sort((a, b) => b.score - a.score).slice(0, 40);
+      // Also pairs with the same meaning but different wording (Supabase's built-in model).
+      const byId = new Map(bank.map(q => [q.id, q]));
+      const meaning = await supabase.rpc('admin_meaning_duplicates', { min_score: MEANING_MIN });
+      (meaning.data || []).forEach(row => {
+        const key = row.question_a + '-' + row.question_b;
+        const older = byId.get(row.question_a), newer = byId.get(row.question_b);
+        if (!older || !newer || skip.has(key)) return;
+        const existing = pairs.get(key);
+        if (existing) existing.meaning = true;
+        else pairs.set(key, { key, older, newer, score: row.score, meaning: true, meaningOnly: true });
+      });
+      dupPairs = [...pairs.values()].sort((a, b) => (b.meaning - a.meaning) || b.score - a.score).slice(0, 40);
       dupPairs.forEach(pair => { pair.older.interviews = interviews[pair.older.id] || 0; pair.newer.interviews = interviews[pair.newer.id] || 0; });
       renderDuplicates();
     }
@@ -363,7 +375,7 @@
       }
       dupList.innerHTML = dupPairs.map(pair =>
         '<article class="qr-card" data-key="' + pair.key + '">' +
-          '<div class="qr-meta"><span class="dup-score">' + Math.round(pair.score * 100) + '% match</span></div>' +
+          '<div class="qr-meta"><span class="dup-score">' + (pair.meaningOnly ? 'Same meaning' : Math.round(pair.score * 100) + '% word match' + (pair.meaning ? ' · same meaning' : '')) + '</span></div>' +
           '<div class="dup-pair">' + dupSide(pair.older, 'A') + dupSide(pair.newer, 'B') + '</div>' +
           '<div class="qr-actions">' +
             '<button type="button" class="qr-button primary" data-dup="keep-a">Keep A, merge B into it</button>' +

@@ -949,22 +949,43 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
     var text = addForm.elements.question.value.trim();
     if (text.length < 8) { similarBox.hidden = true; return; }
     var run = function() {
-      similarShown = findSimilar(text, 3, 0.3);
-      similarBox.hidden = !similarShown.length;
-      similarList.innerHTML = similarShown.map(function(match, i) {
-        var q = match.question;
-        var firms = (q.firms || []).filter(function(f) { return f && f !== 'Unspecified'; });
-        return '<li><p class="similar-q">' + escHtml(q.question) + '</p>' +
-          '<span class="similar-meta">' + (match.score >= 0.65 ? '<span class="similar-match">Very similar</span> · ' : '') +
-            escHtml(q.topic || 'General') + (firms.length ? ' · Reported at ' + escHtml(firms.slice(0, 3).join(', ')) + (firms.length > 3 ? ' +' + (firms.length - 3) : '') : '') + '</span>' +
-          '<button type="button" class="same-btn" data-similar="' + i + '">Same question</button></li>';
-      }).join('');
+      renderSimilar(findSimilar(text, 3, 0.3));
     };
     if (findSimilar) return run();
     import('./js/similar.js').then(function(lib) {
       findSimilar = lib.buildIndex(QUESTIONS);
       run();
     }).catch(function() { similarBox.hidden = true; });
+  }
+
+  function renderSimilar(list) {
+    similarShown = list;
+    similarBox.hidden = !similarShown.length;
+    similarList.innerHTML = similarShown.map(function(match, i) {
+      var q = match.question;
+      var firms = (q.firms || []).filter(function(f) { return f && f !== 'Unspecified'; });
+      return '<li><p class="similar-q">' + escHtml(q.question) + '</p>' +
+        '<span class="similar-meta">' + (match.meaning || match.score >= 0.65 ? '<span class="similar-match">Very similar</span> · ' : '') +
+          escHtml(q.topic || 'General') + (firms.length ? ' · Reported at ' + escHtml(firms.slice(0, 3).join(', ')) + (firms.length > 3 ? ' +' + (firms.length - 3) : '') : '') + '</span>' +
+        '<button type="button" class="same-btn" data-similar="' + i + '">Same question</button></li>';
+    }).join('');
+  }
+
+  // Before saving: check by meaning (Supabase's built-in model, free), which catches
+  // rewordings the word match misses ("Why banking?" vs "What draws you to IB?").
+  async function meaningMatches(text) {
+    try {
+      var auth = await import('./js/auth-client.js');
+      var call = auth.supabase.functions.invoke('similar-questions', { body: { text: text, count: 3 } });
+      var timeout = new Promise(function(resolve) { setTimeout(function() { resolve(null); }, 8000); });
+      var result = await Promise.race([call, timeout]);
+      if (!result || result.error || !result.data || !result.data.matches) return [];
+      var byId = {};
+      QUESTIONS.forEach(function(q) { byId[q.id] = q; });
+      return result.data.matches
+        .filter(function(m) { return byId[m.id]; })
+        .map(function(m) { return { question: byId[m.id], score: m.score, meaning: true }; });
+    } catch (e) { return []; }
   }
 
   addForm.elements.question.addEventListener('input', function() {
@@ -1169,6 +1190,15 @@ function startQuestionBank(QUESTIONS, fromDatabase) {
           addForm.dataset.confirmedNew = f.question.value;
           refreshSimilar();
           addError.textContent = 'Someone just added a question like this (shown under Question). If it\u2019s the same, click Same question. If not, click Add question again.';
+          return;
+        }
+        addSubmit.textContent = 'Checking\u2026';
+        var shownIds = similarShown.map(function(m) { return m.question.id; });
+        var byMeaning = (await meaningMatches(f.question.value)).filter(function(m) { return shownIds.indexOf(m.question.id) === -1; });
+        if (byMeaning.length) {
+          addForm.dataset.confirmedNew = f.question.value;
+          renderSimilar(byMeaning.concat(similarShown).slice(0, 4));
+          addError.textContent = 'This looks like a question already in the bank (shown under Question). If it\u2019s the same, click Same question. If not, click Add question again.';
           return;
         }
       }
