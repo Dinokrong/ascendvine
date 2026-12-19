@@ -1,4 +1,4 @@
-// AIG Resources (beta, admins only): a bookshelf of folders built from the club's Drive.
+// AIG Past Work (beta, admins only): a bookshelf of folders built from the club's Drive.
 // Only names, folders and Drive IDs are stored (resource_library, admins only). Files open in Google Drive's viewer.
 import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
 
@@ -304,7 +304,7 @@ async function start() {
   if (!user) return;
   const roles = (await getMyMemberships()).map((m) => m.role);
   if (!roles.some((r) => r === 'admin' || r === 'president' || r === 'senior')) {
-    root.innerHTML = '<p class="vl-message">AIG Resources is open to seniors and presidents.</p>';
+    root.innerHTML = '<p class="vl-message">AIG Past Work is open to seniors and presidents.</p>';
     return;
   }
   const { data, error } = await supabase.from('resource_library')
