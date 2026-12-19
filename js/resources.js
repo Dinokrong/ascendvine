@@ -90,7 +90,7 @@ function openFolder(key, fromEl) {
     openShelf = key; semFilter = '';
     if (pageIntro) pageIntro.hidden = true;
     history.replaceState(null, '', '?folder=' + key);
-    root.innerHTML = '<div class="rl-inside" style="' + styleVars(key) + '">' +
+    root.innerHTML = '<div class="rl-inside rl-in-' + key + '" style="' + styleVars(key) + '">' +
       '<div class="rl-bar"><button type="button" class="rl-backbtn" id="rl-back">← Shelf</button>' +
       '<div class="rl-titles"><h2>' + esc(SHELVES[key].name) + '</h2><p class="rl-desc">' + esc(SHELVES[key].desc) + '</p></div>' +
       '<input type="search" class="rl-search" id="rl-search" placeholder="Search this folder…" aria-label="Search this folder"></div>' +
