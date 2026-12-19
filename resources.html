@@ -122,6 +122,56 @@
     .rl-vmode { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
     .rl-vhead .rl-vmode button { border: 0; border-radius: 0; padding: .35rem .65rem; }
     .rl-vhead .rl-vmode button.on { background: var(--text); color: #fff; }
+    /* Stock Pitches: decks on the left, P&L panel on the right */
+    .pt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: 1.5rem; align-items: start; }
+    .rl-in-pitches .rl-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+    .pt-panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; background: rgba(255,255,255,.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(120,110,100,.22); border-radius: 16px; padding: 1rem 1.1rem; box-shadow: 0 8px 28px rgba(40,30,20,.08); font-size: .88rem; }
+    .pt-head h3 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: .5rem; }
+    .pt-head p { margin: .2rem 0 .7rem; color: var(--text-muted); font-size: .8rem; }
+    .pt-dir { font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: .15rem .45rem; border-radius: 999px; background: #e8f3ec; color: #1f7a45; }
+    .pt-dir.short { background: #fbeaea; color: #b3261e; } .pt-dir.none { background: #eee; color: #666; }
+    .pt-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: .8rem; }
+    .pt-stat { background: rgba(255,255,255,.7); border: 1px solid rgba(120,110,100,.15); border-radius: 10px; padding: .45rem .5rem; }
+    .pt-stat span { display: block; font-size: .68rem; color: var(--text-muted); }
+    .pt-stat strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
+    .up { color: #1f7a45; } .down { color: #b3261e; } .flat { color: #666; }
+    .pt-sub { margin: .2rem 0 .3rem; font-size: .78rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; color: var(--text); }
+    .pt-key { font-weight: 400; color: var(--text-muted); font-size: .72rem; display: inline-flex; gap: .3rem; align-items: center; }
+    .pt-key .sw { display: inline-block; width: 10px; height: 3px; border-radius: 2px; background: #2f9e5f; margin-left: .35rem; }
+    .pt-key .sw.line { background: #222; } .pt-key .sw.entry { background: #999; } .pt-key .sw.target { background: #e08a00; }
+    .pt-svg { width: 100%; height: auto; display: block; }
+    .pt-svg .pt-grid { stroke: rgba(0,0,0,.06); } .pt-svg .pt-zero { stroke: rgba(0,0,0,.3); }
+    .pt-svg .pt-ax { font-size: 10px; fill: #888; font-variant-numeric: tabular-nums; }
+    .pt-svg .pt-bar.up { fill: #4cb37a; } .pt-svg .pt-bar.down { fill: #e06a62; } .pt-svg .pt-bar.flat { fill: #bbb; }
+    .pt-svg .pt-bar:hover { opacity: .7; }
+    .pt-svg .pt-cum { fill: none; stroke: #222; stroke-width: 1.6; }
+    .pt-svg .pt-dot { fill: #222; } .pt-svg .pt-dot.up { fill: #1f7a45; } .pt-svg .pt-dot.down { fill: #b3261e; }
+    .pt-svg .pt-line { fill: none; stroke-width: 1.8; } .pt-svg .pt-line.up { stroke: #1f7a45; } .pt-svg .pt-line.down { stroke: #b3261e; }
+    .pt-svg line.pt-entry { stroke: #999; stroke-dasharray: 4 3; } .pt-svg line.pt-target { stroke: #e08a00; stroke-dasharray: 4 3; }
+    .pt-svg .pt-ref-l { font-size: 10px; } .pt-svg .pt-ref-l.pt-entry { fill: #888; } .pt-svg .pt-ref-l.pt-target { fill: #c07400; }
+    .pt-week { margin-top: .9rem; border-top: 1px solid rgba(120,110,100,.18); padding-top: .7rem; }
+    .pt-week-head { display: flex; align-items: center; justify-content: space-between; }
+    .pt-week-head h4 { margin: 0; font-size: .85rem; }
+    .pt-wk { border: 1px solid var(--border); background: #fff; border-radius: 8px; width: 28px; height: 26px; cursor: pointer; padding: 0; }
+    .pt-wk:disabled { opacity: .35; cursor: default; }
+    .pt-week-sum { margin: .3rem 0 .5rem; color: var(--text-muted); font-size: .78rem; text-align: center; }
+    .pt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    .pt-cols h5 { margin: 0 0 .25rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .pt-cols ol { list-style: none; margin: 0; padding: 0; }
+    .pt-cols li { display: flex; align-items: center; gap: .35rem; padding: .22rem .3rem; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+    .pt-cols li:hover { background: rgba(0,0,0,.04); }
+    .pt-cols li span { margin-left: auto; } .pt-cols li i, .pt-tag i { font-style: normal; font-size: .62rem; text-transform: uppercase; color: #b3261e; }
+    .pt-cols li.pt-none { color: var(--text-muted); cursor: default; }
+    .pt-empty { color: var(--text-muted); padding: 1rem 0; }
+    .pt-note { color: var(--text-muted); font-size: .75rem; margin: .4rem 0 0; }
+    .pt-foot { color: var(--text-muted); font-size: .7rem; margin: .8rem 0 0; }
+    .pt-fix { display: flex; gap: .5rem; align-items: end; } .pt-fix label { font-size: .78rem; display: grid; gap: .2rem; } .pt-fix input { width: 120px; }
+    /* ticker label on each deck */
+    .pt-tag { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; gap: .35rem; align-items: center; padding: .2rem .5rem; border-radius: 999px;
+      background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.15); font-size: .74rem; font-variant-numeric: tabular-nums; color: #222; }
+    .pt-tag span { font-weight: 600; } .pt-tag.up span { color: #1f7a45; } .pt-tag.down span { color: #b3261e; }
+    @media (max-width: 980px) { .pt-layout { grid-template-columns: 1fr; } .pt-panel { position: static; max-height: none; order: -1; } }
     .rl-vbody iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% / 1.32); border: 0; transform: scale(1.32); transform-origin: top center; }
     @media (max-width: 700px) { .rl-shelf { padding-top: 1.5rem; } .rl-search { margin-left: 0; width: 100%; } }
   </style>
@@ -150,6 +200,6 @@
 
 
   <script src="app.js?v=33"></script>
-  <script type="module" src="js/resources.js?v=12"></script>
+  <script type="module" src="js/resources.js?v=13"></script>
 </body>
 </html>
