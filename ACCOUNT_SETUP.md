@@ -13,6 +13,7 @@ accounts. New accounts remain pending until an Admin approves them.
 | Associate | No | No | No | Yes |
 | Analyst | No | No | No | Yes |
 | General | No | No | No | No |
+| Alumni (invited by an Admin, any email) | No | No | No | No |
 
 The quiz workflow uses those same semester roles and Senior-led groups. Admins
 upload a draft and its answer key, mark it ready, and Seniors push it to their
@@ -77,6 +78,8 @@ only the groups assigned to them; Admins retain an administrative override.
    - Run `supabase/question-bookmarks.sql` once: members' bookmarks (Profile → Bookmarks).
    - Run `supabase/study-guides.sql` once: Study Guide content, readable only by approved members.
    - Run `supabase/new-semester.sql` once: the "+ New semester" button on Admin → Members & Groups.
+   - Alumni invites: see `supabase/alumni.sql` and the `invite-alumni` edge function. Edit the
+     invite email's wording in Supabase → Authentication → Emails → "Invite user".
 9. Under Authentication, enable email/password accounts.
 10. Require email confirmation.
 11. Set the production Site URL to the deployed AscendVine URL.

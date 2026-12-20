@@ -73,7 +73,7 @@
     }
 
     try {
-      const ROLE_LABELS = { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' };
+      const ROLE_LABELS = { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General', alumni: 'Alumni' };
       const [profile, memberships] = await Promise.all([
         getMyProfile(),
         getMyMemberships()

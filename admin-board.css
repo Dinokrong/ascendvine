@@ -105,3 +105,14 @@
   .member-card-foot span { display: none; }
   .member-card-foot #mc-delete { grid-column: 1 / -1; }
 }
+
+/* Invite alumni */
+.alumni-form { display: flex; gap: .75rem; max-width: 560px; margin: .25rem 0 1rem; }
+.alumni-form input { flex: 1; border: 1px solid var(--account-border); border-radius: 5px; padding: .68rem; background: white; color: var(--account-text); font: inherit; }
+.alumni-list h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--account-muted); margin: .5rem 0; }
+.alumni-row { display: flex; align-items: center; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--account-border); max-width: 720px; }
+.alumni-row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.alumni-row small { color: var(--account-muted); }
+.alumni-status { font-size: .8rem; color: var(--account-muted); }
+.alumni-status.joined { color: #2f6b3a; font-weight: 600; }
+@media (max-width: 560px) { .alumni-form { flex-direction: column; } .alumni-row { flex-wrap: wrap; } }

@@ -26,10 +26,20 @@
         window.location.replace('home.html');
         return;
       }
+      // Alumni (this semester's role, or their only role) see what analysts see, but have no
+      // quizzes, group, or role pages.
+      var currentRow = memberships.filter(function(item) { return item.semesters && item.semesters.is_active; })[0];
+      var alumni = currentRow ? currentRow.role === 'alumni' : (roles.length > 0 && roles.every(function(role) { return role === 'alumni'; }));
+      var ALUMNI_BLOCKED = ['groups.html', 'quizzes.html', 'quiz.html', 'grading.html', 'grade-quiz.html', 'quiz-release.html',
+        'quiz-admin.html', 'admin.html', 'question-reports.html'];
+      if (alumni && ALUMNI_BLOCKED.indexOf(page) !== -1) {
+        window.location.replace('home.html');
+        return;
+      }
 
       document.documentElement.style.visibility = '';
       // Past Work goes by this semester's role only (same check the database uses), not past semesters.
-      var pastWorkOk = (has('admin') || has('president') || has('senior') || has('vp') || has('associate') || has('analyst'))
+      var pastWorkOk = (has('admin') || has('president') || has('senior') || has('vp') || has('associate') || has('analyst') || has('alumni'))
         ? auth.supabase.rpc('can_see_resources').then(function(r) { return r.data === true; }, function() { return false; })
         : Promise.resolve(false);
       import('./js/whats-new.js?v=4').then(function(m) { m.maybeShowWhatsNew(pastWorkOk); }).catch(function() {});
@@ -79,7 +89,9 @@
 
       // Role-only pages sit under the member's role.
       var roleMenu = '';
-      if (has('admin')) {
+      if (alumni) {
+        roleMenu = '';
+      } else if (has('admin')) {
         roleMenu = navMenu('Admin', [
           link('admin.html', 'Members &amp; Groups'),
           link('quiz-admin.html', 'Manage Quizzes'),
@@ -101,7 +113,7 @@
       navRight.classList.add('account-nav');
       navRight.innerHTML =
         roleMenu +
-        (generalOnly
+        (generalOnly || alumni
           ? navMenu('Account', [
             link('profile.html', 'My Profile'),
             link('bookmarks.html', 'My Bookmarks')
