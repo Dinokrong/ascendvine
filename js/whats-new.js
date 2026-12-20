@@ -1,6 +1,6 @@
 // "What's new" pop-up: shown once per person (per browser) until SHOW_UNTIL, then never again.
 // Add ?whatsnew=1 to any page to see it again (for checking the wording; doesn't mark it seen).
-const RELEASE = '2026-12-library';
+const RELEASE = '2026-12-library-2';
 const SHOW_UNTIL = new Date('2027-02-28T23:59:59');
 const KEY = 'avine-whats-new-seen-' + RELEASE;
 const PAST_WORK_ROLES = ['analyst', 'associate', 'vp', 'senior', 'president', 'admin'];
@@ -8,6 +8,7 @@ const PAST_WORK_ROLES = ['analyst', 'associate', 'vp', 'senior', 'president', 'a
 // [title, text, roles that see it (optional)]
 const ALL_ITEMS = [
   ['Video Library', 'Click Videos in the top menu. Full courses sit on a cassette shelf: Lumovest for intuition across all the technicals and modeling, plus WSP packets for Accounting, Corporate Finance and PowerPoint. Lessons come with their practice files to download. Open the letter on the shelf for a quick guide on where to start.'],
+  ['Practice Video Interview', 'In the Question Bank, click "Practice Video Interview" on any question to record yourself answering it. You get a transcript plus feedback on pace, filler words and key terms. The video stays on your device and is never uploaded or saved.'],
   ['AIG Past Work', 'Click Past Work in the top menu to browse past AIG pitches and decks, organized by semester on a bookshelf.', PAST_WORK_ROLES],
 ];
 
