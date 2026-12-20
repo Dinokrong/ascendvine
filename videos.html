@@ -8,7 +8,8 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="preload" href="fonts/PermanentMarker-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
   <style>
     .vl-page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
     .vl-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
@@ -74,8 +75,6 @@
         repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 120px),
         linear-gradient(180deg, #1f1109, #2e1a0e);
       box-shadow: inset 0 14px 28px rgba(0,0,0,.65), inset 10px 0 18px -8px rgba(0,0,0,.6), inset -10px 0 18px -8px rgba(0,0,0,.6); }
-    /* Permanent Marker by Font Diner, Apache License 2.0 (fonts/PermanentMarker-LICENSE.txt) */
-    @font-face { font-family: 'Permanent Marker'; src: url('fonts/PermanentMarker-Regular.ttf') format('truetype'); font-display: swap; }
     /* Tapes stand upright like books. Each is a small 3D box: the thin edge faces you and the
        cassette face is its side. Hover turns the box toward you and widens its slot,
        which slides the tapes on its right out of the way. */
@@ -95,7 +94,7 @@
       -webkit-backface-visibility: hidden; backface-visibility: hidden; }
     .vl-spine-label { height: 100%; width: 28px; padding: .3rem 0; border-radius: 2px; background: #fbf8f1; color: #23201c;
       writing-mode: vertical-rl; transform: rotate(180deg);
-      font-family: 'Permanent Marker', 'Bradley Hand', 'Segoe Print', cursive; font-size: 1.24rem; line-height: 28px; text-align: center; white-space: nowrap; overflow: visible; display: flex; align-items: center; justify-content: center;
+      font-family: 'Anton', 'Impact', 'Arial Narrow', sans-serif; font-size: 1.45rem; line-height: 28px; text-transform: uppercase; letter-spacing: .02em; text-align: center; white-space: nowrap; overflow: visible; display: flex; align-items: center; justify-content: center;
       box-shadow: 0 1px 1px rgba(0,0,0,.25); }
     .vl-spine.soon { cursor: default; filter: grayscale(.4); opacity: .7; }
     .vl-turn { height: calc(var(--fw) / 1.58); }
@@ -201,6 +200,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=18"></script>
+  <script type="module" src="js/videos.js?v=19"></script>
 </body>
 </html>
