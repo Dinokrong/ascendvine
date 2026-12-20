@@ -3,6 +3,7 @@
 // the same shelves, names and stock P&L, but from past_work_public(), which has no Drive IDs,
 // so files can't be opened; clicking one asks them to sign in.
 import { supabase, getVerifiedUser } from './auth-client.js';
+import { SUPABASE_URL } from './supabase-config.js';
 
 const root = document.getElementById('rl-root');
 const viewer = document.getElementById('rl-viewer');
@@ -18,7 +19,10 @@ const SHELVES = {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
-const thumb = (id) => 'https://drive.google.com/thumbnail?id=' + enc(id) + '&sz=w480';
+// Members load covers from Drive; the preview loads them through our server by stand-in key (no Drive IDs).
+const thumb = (id) => guest
+  ? SUPABASE_URL + '/functions/v1/past-work-cover?k=' + enc(id)
+  : 'https://drive.google.com/thumbnail?id=' + enc(id) + '&sz=w480';
 const preview = (id) => 'https://drive.google.com/file/d/' + enc(id) + '/preview';
 const download = (id) => 'https://drive.google.com/uc?export=download&id=' + enc(id);
 
@@ -28,7 +32,6 @@ let openShelf = null;
 let semFilter = '';
 
 function img(id, ext) {
-  if (guest) return '<div class="rl-fallback ext-' + esc(ext) + '">' + esc(ext) + '</div>';
   // Drive's thumbnail; if it can't load, show a colored tile with the file type instead.
   // Once loaded, the holder takes the file's real shape (wide slides stay wide, tall pages stay tall).
   return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" ' +
