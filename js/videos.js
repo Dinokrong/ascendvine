@@ -242,8 +242,8 @@ function openCourse(name, fromEl) {
   fromEl.style.setProperty('--ty', Math.round(Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2 - (r.top + r.height / 2)) + 'px');
   shelf.classList.add('focusing');
   fromEl.classList.add('opening');
-  setTimeout(() => fromEl.classList.add('opened'), 620);
-  setTimeout(go, 820);
+  setTimeout(() => fromEl.classList.add('opened'), 850);
+  setTimeout(go, 1150);
 }
 function closeCourse() {
   const name = course;
@@ -268,10 +268,10 @@ function closeCourse() {
     shelf.classList.remove('still');
     setTimeout(() => {
       t.classList.add('landing'); t.classList.remove('opened');                                  // zooms back down
-      setTimeout(() => { t.classList.add('closing'); t.classList.remove('landing', 'opening'); }, 120); // glides home
-      setTimeout(() => shelf.classList.remove('focusing'), 200);                                 // other tapes return
-      setTimeout(() => t.classList.remove('closing'), 800);
-      setTimeout(() => sp.classList.remove('lift'), 900);                                         // lies back down
+      setTimeout(() => { t.classList.add('closing'); t.classList.remove('landing', 'opening'); }, 380); // glides home
+      setTimeout(() => shelf.classList.remove('focusing'), 600);                                 // other tapes return
+      setTimeout(() => t.classList.remove('closing'), 1400);
+      setTimeout(() => sp.classList.remove('lift'), 1500);                                         // lies back down
     }, 16);
   }, 150);
 }
