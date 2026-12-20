@@ -1,18 +1,19 @@
 // "What's new" pop-up: shown once per person (per browser) until SHOW_UNTIL, then never again.
 // Add ?whatsnew=1 to any page to see it again (for checking the wording; doesn't mark it seen).
-const RELEASE = '2026-12';
-const SHOW_UNTIL = new Date('2027-01-31T23:59:59');
+const RELEASE = '2026-12-library';
+const SHOW_UNTIL = new Date('2027-02-28T23:59:59');
 const KEY = 'avine-whats-new-seen-' + RELEASE;
+const PAST_WORK_ROLES = ['analyst', 'associate', 'vp', 'senior', 'president', 'admin'];
 
-const ITEMS = [
-  ['Study Guides, rebuilt', 'Every guide now covers what you need for the questions in its topic, with a contents list at the top. New: Banking Fundamentals and Behavioral & Fit.'],
-  ['1,300+ new questions', 'The Question Bank now has 3,100+ questions, including Capital Markets, LevFin, Real Estate, and Infrastructure.'],
-  ['Add questions you were asked', 'Got asked something in a real interview? Click "+ Add question" in the Question Bank and tag the firm and round. If a similar question already exists, you can tag your interview on it instead.'],
-  ['Bookmarks with notes', 'Press B (or tap the bookmark) to save a question. Find them under Account → My Bookmarks and add your own notes.'],
+// [title, text, roles that see it (optional)]
+const ALL_ITEMS = [
+  ['Video Library', 'Click Videos in the top menu. Full courses sit on a cassette shelf: Lumovest for intuition across all the technicals and modeling, plus WSP packets for Accounting, Corporate Finance and PowerPoint. Lessons come with their practice files to download. Open the letter on the shelf for a quick guide on where to start.'],
+  ['AIG Past Work', 'Click Past Work in the top menu to browse past AIG pitches and decks, organized by semester on a bookshelf.', PAST_WORK_ROLES],
 ];
 
 // Remembered on the account (so it never repeats on another device) and in this browser.
-export async function maybeShowWhatsNew() {
+export async function maybeShowWhatsNew(roles = []) {
+  const ITEMS = ALL_ITEMS.filter((it) => !it[2] || it[2].some((r) => roles.includes(r)));
   const forced = new URLSearchParams(location.search).has('whatsnew');
   let seenHere = false;
   try { seenHere = !!localStorage.getItem(KEY); } catch {}
