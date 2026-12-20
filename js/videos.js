@@ -9,8 +9,8 @@ const COURSE_KEY = 'avine-vl-course';
 // Courses in display order. A "soon" course shows as a locked card until its videos are added
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
-  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1', spine: 'Lum0vest Vol. 1' },
-  { name: 'Lum0vest Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2', spine: 'Lum0vest Vol. 2' },
+  { name: 'Lumovest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1', spine: 'Lumovest Vol. 1' },
+  { name: 'Lumovest Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2', spine: 'Lumovest Vol. 2' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,6 +150,11 @@ async function start() {
   // Advanced course was renamed too: keep each person's place.
   const adv = localStorage.getItem(LAST_KEY + ':Avine Advanced Modeling');
   if (adv && !localStorage.getItem(LAST_KEY + ':' + COURSES[1].name)) localStorage.setItem(LAST_KEY + ':' + COURSES[1].name, adv);
+  // Courses were respelled Lum0vest -> Lumovest: carry each person's place over.
+  for (const c of COURSES) {
+    const old = localStorage.getItem(LAST_KEY + ':' + c.name.replace('Lumovest', 'Lum0vest'));
+    if (old && !localStorage.getItem(LAST_KEY + ':' + c.name)) localStorage.setItem(LAST_KEY + ':' + c.name, old);
+  }
   const ready = courseList().filter((c) => c.ready).map((c) => c.name);
   const wanted = new URLSearchParams(location.search).get('course');
   if (wanted && ready.includes(wanted)) openCourse(wanted); else renderShelf();
