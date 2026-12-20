@@ -11,8 +11,8 @@ const vframe = document.getElementById('rl-vframe');
 
 // Folder colors and names, in shelf order.
 const SHELVES = {
-  pitches:   { name: 'Stock Pitches',         desc: 'End-of-semester pitches: each team picks a company, values it, and makes a buy or sell call with a price target.' },
-  midterms:  { name: 'Midterm Presentations', desc: 'Midterm deep dives: each team researches an industry or market theme and explains what drives it.' },
+  pitches:   { name: 'End of Semester Pitches', desc: 'Semesters of teams exploring different investment ideas, taking each one from first research to a full valuation and a final call.' },
+  midterms:  { name: 'Midterm Presentations', desc: 'Semesters of building industry primers, each one a team\'s deep dive into how a market works and what drives it.' },
   weekly:    { name: 'Weekly Market Updates', desc: 'Short weekly recaps of the markets and the news that moved them, prepared by members each week.' },
   templates: { name: 'Templates & Guides',    desc: 'Resume and cover letter templates, presentation guides, and sample decks to start from.' },
 };
@@ -20,9 +20,10 @@ const SHELVES = {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
 // Members load covers from Drive; the preview loads them through our server by stand-in key (no Drive IDs).
-const thumb = (id) => guest
-  ? SUPABASE_URL + '/functions/v1/past-work-cover?k=' + enc(id)
-  : 'https://drive.google.com/thumbnail?id=' + enc(id) + '&sz=w480';
+// Saved covers load straight from storage; if one isn't saved yet, the function makes it (data-retry).
+const savedCover = (id) => SUPABASE_URL + '/storage/v1/object/public/past-work-covers/' + enc(id) + '.jpg';
+const coverMaker = (id) => SUPABASE_URL + '/functions/v1/past-work-cover?k=' + enc(id);
+const thumb = (id) => guest ? savedCover(id) : 'https://drive.google.com/thumbnail?id=' + enc(id) + '&sz=w480';
 const preview = (id) => 'https://drive.google.com/file/d/' + enc(id) + '/preview';
 const download = (id) => 'https://drive.google.com/uc?export=download&id=' + enc(id);
 
@@ -35,7 +36,8 @@ function img(id, ext) {
   // Drive's thumbnail; if it can't load, show a colored tile with the file type instead.
   // Once loaded, the holder takes the file's real shape (wide slides stay wide, tall pages stay tall).
   return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" ' +
-    'onload="this.parentNode.style.aspectRatio=this.naturalWidth+\'/\'+this.naturalHeight" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'rl-fallback ext-' +
+    (guest ? 'data-retry="' + esc(coverMaker(id)) + '" ' : '') +
+    'onload="this.parentNode.style.aspectRatio=this.naturalWidth+\'/\'+this.naturalHeight" onerror="if(this.dataset.retry){this.src=this.dataset.retry;this.removeAttribute(\'data-retry\');return;}this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'rl-fallback ext-' +
     esc(ext) + '\',textContent:\'' + esc(ext) + '\'}))">';
 }
 
@@ -332,6 +334,7 @@ async function start() {
   } else {
     ({ data, error } = await supabase.rpc('past_work_public'));
     document.body.classList.add('rl-public');
+    if (pageIntro) pageIntro.textContent = "AIG's own work: past stock pitches, midterm decks, and weekly market updates. Hover a folder to peek, click to open it.";
     root.insertAdjacentHTML('beforebegin', '<div class="rl-guest">Preview: browse every folder and see how each pitch performed. Opening files is for AIG members.' +
       (user ? '' : '<a href="index.html">Sign in →</a>') + '</div>');
   }
