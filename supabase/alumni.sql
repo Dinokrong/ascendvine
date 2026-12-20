@@ -4,7 +4,8 @@
 -- reset-password.html to set a name and password. Alumni see Videos, the Question Bank,
 -- Study Guide, Past Work and the leaderboards (not ranked); no quizzes or groups.
 -- Self sign-up stays @emory.edu only: a non-Emory address is let in only when it's in
--- alumni_invites AND the auth user was made by the server-side invite (invited_at is set).
+-- alumni_invites AND the new auth user carries that invite's secret code (user metadata
+-- alumni_invite = alumni_invites.token, set only by the server-side invite; migration alumni_invite_token).
 --
 -- What it does:
 --   * table alumni_invites (email, invited_by, invited_at); Admins can read it, only the server writes it

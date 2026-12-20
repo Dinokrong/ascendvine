@@ -1,6 +1,7 @@
 // Invites an alumnus by email. Admins only.
 //
-// 1. Records the email in alumni_invites (so the database allows a non-Emory address).
+// 1. Records the email and a secret code in alumni_invites (so the database allows a non-Emory
+//    address, but only for this invite).
 // 2. Sends Supabase's "Invite user" email through the same sender as the verification emails.
 //    Creating the invite makes the account at once: approved, with the Alumni role.
 // 3. The link opens reset-password.html, where they add their name and choose a password.
@@ -66,14 +67,17 @@ Deno.serve(async (req) => {
     }
   }
 
+  // A secret code on the invite tells the database this account came from an Admin's invite.
+  const token = crypto.randomUUID();
   const hadInvite = !!(await admin.from("alumni_invites").select("email").eq("email", email).maybeSingle()).data;
-  if (!hadInvite) {
-    const { error } = await admin.from("alumni_invites").insert({ email, invited_by: caller.user.id });
-    if (error) return reply(500, { error: "Could not save the invite. Try again." });
-  }
+  const { error: saveError } = hadInvite
+    ? await admin.from("alumni_invites").update({ token }).eq("email", email)
+    : await admin.from("alumni_invites").insert({ email, invited_by: caller.user.id, token });
+  if (saveError) return reply(500, { error: "Could not save the invite. Try again." });
 
   const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: origin + "/reset-password.html",
+    data: { alumni_invite: token },
   });
   if (inviteError) {
     if (!hadInvite && !existing) await admin.from("alumni_invites").delete().eq("email", email);
