@@ -9,8 +9,8 @@ const COURSE_KEY = 'avine-vl-course';
 // Courses in display order. A "soon" course shows as a locked card until its videos are added
 // to video_library with that course name; then it turns on by itself.
 const COURSES = [
-  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1' },
-  { name: 'Lum0vest Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2' },
+  { name: 'Lum0vest Foundational Modeling', blurb: 'Stocks, valuation, and building a model from scratch.', color: '#2f3441', label: 'Vol. 1', spine: 'Lum0vest Vol. 1' },
+  { name: 'Lum0vest Advanced Modeling', blurb: 'Balance sheet through M&A and 3-statement models.', color: '#c4782a', label: 'Vol. 2', spine: 'Lum0vest Vol. 2' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -170,8 +170,10 @@ function cassette(c) {
     '</span>';
   const style = ' style="--tape:' + (c.ready ? (c.color || '#3a3f4b') : '#b9b4ad') + '"';
   // Standing on the shelf you only see the tape's edge with its handwritten title; hovering swings the face out.
-  const spine = '<span class="vl-spine-label">' + esc(c.name) + '</span><span class="vl-spine-vol">' + esc(c.label || '') + '</span>';
-  const face = '<span class="vl-tape' + (c.ready ? '' : ' soon') + '" aria-hidden="true">' + inner + '</span>';
+  // A little 3D box: the edge faces you; the face is its side. Hover turns the box toward you.
+  const spine = '<span class="vl-box"><span class="vl-edge"><span class="vl-spine-label">' + esc(c.spine || c.name) + '</span></span>' +
+    '<span class="vl-turn"><span class="vl-tape' + (c.ready ? '' : ' soon') + '" aria-hidden="true">' + inner + '</span></span></span>';
+  const face = '';
   return c.ready
     ? '<button type="button" class="vl-spine" data-course="' + esc(c.name) + '"' + style + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + spine + face + '</button>'
     : '<div class="vl-spine soon"' + style + ' aria-disabled="true">' + spine + face + '</div>';
@@ -183,9 +185,9 @@ function renderShelf() {
   // so you only ever see part of the bookcase.
   const tapes = courseList().map(cassette);
   let html = '';
-  // Tapes stand upright side by side like books, up to 16 per shelf.
-  const rows = Math.max(1, Math.ceil(tapes.length / 16)) + 3;
-  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf"><div class="vl-stack">' + tapes.slice(r * 16, r * 16 + 16).join('') + '</div></div>';
+  // Tapes stand upright side by side like books, up to 12 per shelf.
+  const rows = Math.max(1, Math.ceil(tapes.length / 12)) + 3;
+  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf"><div class="vl-stack">' + tapes.slice(r * 12, r * 12 + 12).join('') + '</div></div>';
   root.innerHTML = '<div class="vl-stage">' + html + '</div>';
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
