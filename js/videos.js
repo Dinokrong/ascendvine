@@ -216,7 +216,8 @@ function renderShelf() {
   let html = '';
   for (let i = 0; i < rows; i++) {
     const s = shelves[i] || { left: [], right: [] };
-    html += '<div class="vl-shelf"><div class="vl-stack">' + s.left.join('') + '</div><div class="vl-stack right">' + s.right.join('') + '</div></div>';
+    const note = i === 0 ? '<button type="button" class="vl-note" aria-label="Open note"><span class="vl-note-sheet"></span></button>' : '';
+    html += '<div class="vl-shelf"><div class="vl-stack">' + s.left.join('') + '</div><div class="vl-stack right">' + s.right.join('') + note + '</div></div>';
   }
   root.innerHTML = '<div class="vl-stage">' + html + '</div>';
   fitSpines();
@@ -307,6 +308,18 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('.vl-stage [data-course]');
   if (t && !t.closest('.focusing')) { t.classList.add('lift'); openCourse(t.dataset.course, t.querySelector('.vl-tape')); }
 });
+function openNote() {
+  const wrap = document.createElement('div');
+  wrap.className = 'vl-paper-wrap';
+  wrap.innerHTML = '<div class="vl-paper" role="dialog" aria-label="Note"><button type="button" class="vl-paper-close" aria-label="Close">×</button></div>';
+  const close = () => { wrap.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => wrap.remove(), 340); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('.vl-paper-close')) close(); });
+  document.addEventListener('keydown', esc);
+  document.body.appendChild(wrap);
+  wrap.querySelector('.vl-paper-close').focus();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('.vl-stage .vl-note')) openNote(); });
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player')) e.preventDefault(); });
 
 start().catch(() => { root.innerHTML = '<p class="vl-message">Could not load the library. Please refresh.</p>'; });
