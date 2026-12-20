@@ -1,6 +1,6 @@
 // AIG Past Work (analysts and up): a bookshelf of folders built from the club's Drive.
 // Only names, folders and Drive IDs are stored (resource_library, admins only). Files open in Google Drive's viewer.
-import { supabase, requireApprovedUser, getMyMemberships } from './auth-client.js';
+import { supabase, requireApprovedUser } from './auth-client.js';
 
 const root = document.getElementById('rl-root');
 const viewer = document.getElementById('rl-viewer');
@@ -303,8 +303,8 @@ modeBox.addEventListener('click', (e) => {
 async function start() {
   const user = await requireApprovedUser();
   if (!user) return;
-  const roles = (await getMyMemberships()).map((m) => m.role);
-  if (!roles.some((r) => ['analyst', 'associate', 'vp', 'senior', 'president', 'admin'].includes(r))) {
+  const ok = await supabase.rpc('can_see_resources');
+  if (ok.data !== true) {
     root.innerHTML = '<p class="vl-message">AIG Past Work is open to analysts, associates, VPs, seniors and presidents.</p>';
     return;
   }
