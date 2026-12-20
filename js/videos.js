@@ -145,7 +145,7 @@ async function start() {
     .order('module_no').order('lesson_no', { nullsFirst: false }).order('title');
   if (error) { root.innerHTML = '<p class="vl-message">Could not load the library: ' + esc(error.message) + '</p>'; return; }
   all = data;
-  const extra = await supabase.from('video_courses').select('name, shelf, align, color, label, spine, blurb');
+  const extra = await supabase.from('video_courses').select('name, shelf, align, color, label, spine, blurb, gap_before');
   meta = Object.fromEntries((extra.data || []).map((m) => [m.name, m]));
   if (!all.some((r) => r.kind === 'video')) { root.innerHTML = '<p class="vl-message">No videos yet.</p>'; return; }
 
@@ -188,8 +188,10 @@ function cassette(c) {
   const spine = '<span class="vl-box"><span class="vl-edge"><span class="vl-spine-label">' + esc(c.spine || c.name) + '</span></span>' +
     '<span class="vl-turn"><span class="vl-tape' + (c.ready ? '' : ' soon') + '" aria-hidden="true">' + inner + '</span></span></span>';
   const face = '';
+  const gap = c.gap_before > 0 ? 'margin-left:' + Number(c.gap_before) + 'px;' : '';
+  const style2 = style.replace('style="', 'style="' + gap);
   return c.ready
-    ? '<button type="button" class="vl-spine" data-course="' + esc(c.name) + '"' + style + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + spine + face + '</button>'
+    ? '<button type="button" class="vl-spine" data-course="' + esc(c.name) + '"' + style2 + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + spine + face + '</button>'
     : '<div class="vl-spine soon"' + style + ' aria-disabled="true">' + spine + face + '</div>';
 }
 function renderShelf() {
@@ -202,12 +204,12 @@ function renderShelf() {
   const shelves = [];
   const at = (i) => (shelves[i] ||= { left: [], right: [] });
   const list = courseList();
-  list.filter((c) => c.shelf > 0).forEach((c) => at(c.shelf - 1)[c.align === 'right' ? 'right' : 'left'].push(cassette(c)));
   let r = 0;
   list.filter((c) => !(c.shelf > 0)).forEach((c) => {
     while (at(r).left.length + at(r).right.length >= 12) r++;
     at(r).left.push(cassette(c));
   });
+  list.filter((c) => c.shelf > 0).forEach((c) => at(c.shelf - 1)[c.align === 'right' ? 'right' : 'left'].push(cassette(c)));
   for (let i = 0; i < shelves.length; i++) at(i);
   const rows = shelves.length + 3;
   let html = '';
@@ -216,6 +218,17 @@ function renderShelf() {
     html += '<div class="vl-shelf"><div class="vl-stack">' + s.left.join('') + '</div><div class="vl-stack right">' + s.right.join('') + '</div></div>';
   }
   root.innerHTML = '<div class="vl-stage">' + html + '</div>';
+  fitSpines();
+}
+// Long names: shrink the spine lettering until it fits the tape (it may still spill sideways).
+function fitSpines() {
+  const run = () => root.querySelectorAll('.vl-spine-label').forEach((el) => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > el.clientHeight + 1 && size > 11) { size -= 1; el.style.fontSize = size + 'px'; }
+  });
+  run();
+  if (document.fonts) document.fonts.ready.then(run);
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Same moves as the Past Work folders: the tape glides to the middle, spins up and zooms in, then the course opens.
