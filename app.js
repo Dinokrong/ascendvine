@@ -56,13 +56,13 @@
           link('leaderboard.html?board=practice', 'Study Time<small>Active time, streaks, and days active</small>', page === 'leaderboard.html' && board === 'practice')
         ]));
       }
-      // Video Library: open to every approved account. AIG Past Work: seniors, presidents and admins. Both sit at the start of the menu.
+      // Video Library: open to every approved account. AIG Past Work: analysts and up. Both sit at the start of the menu.
       if (navCenter && !navCenter.querySelector('[href="videos.html"]')) {
         var beta = '<span class="nav-beta" style="margin-left:.3rem;border-radius:999px;padding:.05rem .4rem;background:#F5EDE0;color:#9A6022;' +
           'font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle">Beta</span>';
         navCenter.insertAdjacentHTML('afterbegin',
           '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos</a>' +
-          ((has('admin') || has('president') || has('senior')) ? '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Past Work ' + beta + '</a>' : ''));
+          ((has('admin') || has('president') || has('senior') || has('vp') || has('associate') || has('analyst')) ? '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Past Work ' + beta + '</a>' : ''));
       }
 
       // Interview Practice beta: admins only, loaded only on the Question Bank.
