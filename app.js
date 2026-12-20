@@ -5,11 +5,22 @@
   var page = window.location.pathname.split('/').pop() || 'index.html';
   var publicPages = new Set(['index.html', 'reset-password.html', '']);
   if (publicPages.has(page)) return;
+  // Open to everyone; signed-in members still get their usual menu.
+  var openToAll = page === 'aig-pastwork.html';
 
-  document.documentElement.style.visibility = 'hidden';
+  if (!openToAll) document.documentElement.style.visibility = 'hidden';
 
   import('./js/auth-client.js')
     .then(async function(auth) {
+      if (openToAll && !(await auth.getVerifiedUser())) {
+        var guestCenter = document.querySelector('.nav-center');
+        if (guestCenter) guestCenter.innerHTML = '';
+        var guestRight = document.querySelector('.nav-right');
+        if (guestRight) guestRight.innerHTML = '<a href="index.html">Sign in</a>';
+        var logo = document.querySelector('.navbar-logo');
+        if (logo) logo.setAttribute('href', 'index.html');
+        return;
+      }
       var user = await auth.requireApprovedUser();
       if (!user) return;
 
@@ -21,7 +32,7 @@
       // Study Guide, Videos, and their Profile.
       var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
-        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html', 'resources.html'];
+        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -70,15 +81,13 @@
           link('leaderboard.html?board=practice', 'Study Time<small>Active time, streaks, and days active</small>', page === 'leaderboard.html' && board === 'practice')
         ]));
       }
-      // Video Library: open to every approved account. AIG Past Work: analysts and up. Both sit at the start of the menu.
+      // Video Library: every approved account. AIG Past Work: everyone (members can open files, others preview).
       if (navCenter && !navCenter.querySelector('[href="videos.html"]')) {
         navCenter.insertAdjacentHTML('afterbegin',
           '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos</a>');
-        pastWorkOk.then(function(ok) {
-          var vids = navCenter.querySelector('[href="videos.html"]');
-          if (ok && vids && !navCenter.querySelector('[href="resources.html"]'))
-            vids.insertAdjacentHTML('afterend', '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Past Work</a>');
-        });
+        var vids = navCenter.querySelector('[href="videos.html"]');
+        if (vids && !navCenter.querySelector('[href="aig-pastwork.html"]'))
+          vids.insertAdjacentHTML('afterend', '<a href="aig-pastwork.html"' + (page === 'aig-pastwork.html' ? ' class="active"' : '') + '>Past Work</a>');
       }
 
       // Interview Practice beta: admins only, loaded only on the Question Bank.

@@ -1,0 +1,8 @@
+-- Public preview of AIG Past Work (applied to the live project as migration "past_work_public_view").
+-- Anyone, signed in or not, can see aig-pastwork.html: folders, file names, semesters and stock P&L.
+-- Drive IDs are never sent to them: each file gets a stand-in key, past_work_key(drive_id) =
+-- 'k' || first 20 chars of md5(drive_id), so files can't be opened.
+--   past_work_public()        -> list of files (stand-in keys), anon + authenticated
+--   pitch_dashboard_public()  -> same as pitch_dashboard but with stand-in keys, can_edit false
+--   pitch_daily(sym, since)   -> now also allowed for anyone, for pitched symbols only
+-- Members (can_see_resources) still read resource_library directly and can open files.
