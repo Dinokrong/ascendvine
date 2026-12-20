@@ -40,30 +40,47 @@ function series(p) {
 }
 function priceAt(s, day) { let v = null; for (const [d, c] of s) { if (d <= day) v = c; else break; } return v; }
 
-// Equal-weight portfolio of every tracked pitch from its pitch date on (shorts gain when price falls).
+// Buy-and-hold portfolio: each pitch is bought on its pitch date and held (no monthly rebalancing,
+// so big winners keep their gains). Newer pitches get more money: a pitch's weight halves every
+// HALF_LIFE years of age. Shorts gain when the price falls (a short can lose at most its stake here).
+const HALF_LIFE = 3;
 function pool() { return pitches.filter((p) => !scope.ids || scope.ids.has(p.drive_id)); }
+function today() { return updated || new Date().toISOString().slice(0, 10); }
+function weightOf(p) {
+  const e = entryOf(p); if (!e) return 0;
+  const years = Math.max(0, (Date.parse(today()) - Date.parse(e.d)) / (365.25 * 864e5));
+  return Math.pow(0.5, years / HALF_LIFE);
+}
+// Weighted P&L of a list of pitches = what the whole pot made.
+function weightedPnl(list) {
+  let w = 0, v = 0;
+  for (const p of list) { const r = pnl(p); if (r == null) continue; const k = weightOf(p); w += k; v += k * Math.max(0, 1 + r); }
+  return w ? v / w - 1 : null;
+}
 function monthly() {
-  const live = pool().filter(tracked).map((p) => ({ p, s: series(p), e: entryOf(p) }));
+  const live = pool().filter(tracked).map((p) => ({ p, s: series(p), e: entryOf(p), w: weightOf(p) }));
   if (!live.length) return [];
   const first = live.reduce((m, x) => (x.e.d < m ? x.e.d : m), '9999');
   const out = [];
   let y = +first.slice(0, 4), m = +first.slice(5, 7) - 1;
-  const today = updated || new Date().toISOString().slice(0, 10);
-  let cum = 1;
+  let prevValue = 0;
   while (true) {
     const start = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-    if (start > today) break;
+    if (start > today()) break;
     const end = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
-    const rs = [];
+    let invested = 0, value = 0, added = 0, n = 0;
     for (const x of live) {
       if (x.e.d > end) continue;
-      const a = x.e.d >= start ? x.e.c : priceAt(x.s, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10));
-      const b = priceAt(x.s, end);
-      if (a && b) rs.push((b / a - 1) * sign(x.p));
+      const b = priceAt(x.s, end) ?? x.e.c;
+      invested += x.w; n++;
+      if (x.e.d >= start) added += x.w;
+      value += x.w * Math.max(0, 1 + (b / x.e.c - 1) * sign(x.p));
     }
-    const r = rs.length ? rs.reduce((s, v) => s + v, 0) / rs.length : 0;
-    cum *= 1 + r;
-    out.push({ key: start.slice(0, 7), r, cum: cum - 1, n: rs.length });
+    // This month's return, counting money from new pitches as put in at the start of the month.
+    const base = prevValue + added;
+    const r = base ? value / base - 1 : 0;
+    out.push({ key: start.slice(0, 7), r, cum: invested ? value / invested - 1 : 0, n });
+    prevValue = value;
     m++; if (m > 11) { m = 0; y++; }
   }
   return out;
@@ -174,15 +191,16 @@ function showPortfolio() {
   hoverId = null;
   const live = pool().filter(tracked);
   const ms = monthly();
-  const avg = live.length ? live.reduce((t, p) => t + pnl(p), 0) / live.length : null;
-  const total = ms.length ? ms.at(-1).cum : null;
+  const sortedR = live.map(pnl).sort((a, b) => a - b);
+  const median = sortedR.length ? (sortedR.length % 2 ? sortedR[(sortedR.length - 1) / 2] : (sortedR[sortedR.length / 2 - 1] + sortedR[sortedR.length / 2]) / 2) : null;
+  const total = weightedPnl(live);
   const wins = live.filter((p) => pnl(p) > 0).length;
   const best = [...live].sort((a, b) => pnl(b) - pnl(a))[0];
-  panel.innerHTML = '<div class="pt-head"><h3>' + (scope.ids ? esc(scope.label) + ' pitches' : 'Pitch portfolio') + '</h3><p>' + live.length + ' stocks, equal weight, each held from its pitch date. Hover a deck to see that stock.</p></div>' +
+  panel.innerHTML = '<div class="pt-head"><h3>' + (scope.ids ? esc(scope.label) + ' pitches' : 'Pitch portfolio') + '</h3><p>' + live.length + ' stocks, each bought on its pitch day and held. Newer pitches count more (a pitch\'s weight halves every ' + HALF_LIFE + ' years). Hover a deck to see that stock.</p></div>' +
     statTiles([
       ['Total P&L', pct(total), tone(total)],
       ['Hit rate', live.length ? Math.round(wins / live.length * 100) + '%' : '—'],
-      ['Avg per pitch', pct(avg), tone(avg)],
+      ['Median pitch', pct(median), tone(median)],
       ['Best call', best ? esc(best.ticker) + ' ' + pct(pnl(best), 0) : '—', best ? tone(pnl(best)) : ''],
     ]) +
     '<h4 class="pt-sub">P&L by month <span class="pt-key"><i class="sw up"></i>month <i class="sw line"></i>total</span></h4><div class="pt-chart"></div>' +

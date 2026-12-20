@@ -141,7 +141,7 @@ function openFolder(key, fromEl) {
     renderInside();
     warmUp();
     if (key === 'pitches') {
-      import('./pitch-tracker.js?v=5').then((m) => {
+      import('./pitch-tracker.js?v=6').then((m) => {
         if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
         tracker = m; if (guest) m.usePublic(); m.setSemesters(new Map(rows.filter((r) => r.shelf === 'pitches').map((r) => [r.drive_id, { name: r.semester, order: r.semester_order }])), (s) => { semFilter = s; renderInside(document.getElementById('rl-search')?.value || ''); window.scrollTo({ top: 0, behavior: 'smooth' }); }); m.setScope(semFilter, semFilter ? rows.filter((r) => r.shelf === 'pitches' && r.semester === semFilter).map((r) => r.drive_id) : null); m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
       }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
