@@ -209,7 +209,8 @@ function renderShelf() {
     while (at(r).left.length + at(r).right.length >= 12) r++;
     at(r).left.push(cassette(c));
   });
-  list.filter((c) => c.shelf > 0).forEach((c) => at(c.shelf - 1)[c.align === 'right' ? 'right' : 'left'].push(cassette(c)));
+  const key = (c) => c.spine || c.label || c.name;
+  list.filter((c) => c.shelf > 0).sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true })).forEach((c) => at(c.shelf - 1)[c.align === 'right' ? 'right' : 'left'].push(cassette(c)));
   for (let i = 0; i < shelves.length; i++) at(i);
   const rows = shelves.length + 3;
   let html = '';
