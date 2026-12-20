@@ -75,31 +75,34 @@
         repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 120px),
         linear-gradient(180deg, #1f1109, #2e1a0e);
       box-shadow: inset 0 14px 28px rgba(0,0,0,.65), inset 10px 0 18px -8px rgba(0,0,0,.6), inset -10px 0 18px -8px rgba(0,0,0,.6); }
-    /* Tapes stand upright like books. Each shows its tall, thin edge with a handwritten title. */
+    /* Tapes stand upright like books. Each is a small 3D box: the thin edge faces you and the
+       cassette face is its side. Hover turns the box toward you and widens its slot,
+       which slides the tapes on its right out of the way. */
     .vl-stack { grid-column: 1 / -1; justify-self: start; display: flex; align-items: flex-end; gap: 5px; min-height: 1px; }
-    .vl-spine { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 54px; height: 182px; border: 0; padding: 10px 0; font: inherit; cursor: pointer;
-      border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,0) 35%, rgba(0,0,0,.25)), var(--tape);
-      box-shadow: inset 1px 0 0 rgba(255,255,255,.25), inset -2px 0 0 rgba(0,0,0,.3), 3px 0 5px -2px rgba(0,0,0,.7);
-      transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+    .vl-spine { --w: 54px; --fw: 270px; position: relative; display: block; flex: 0 0 auto; width: var(--w); height: 182px; border: 0; padding: 0; background: none; font: inherit; cursor: pointer;
+      perspective: 1100px; perspective-origin: 50% 40%; transition: width .5s cubic-bezier(.3,.7,.2,1); }
     .vl-stack .vl-spine:nth-child(3n+2) { height: 174px; }
     .vl-stack .vl-spine:nth-child(4n+3) { height: 188px; }
-    .vl-spine:hover { transform: translateY(-6px); }
-    .vl-spine-label { flex: 1; min-height: 0; max-height: 100%; width: 42px; padding: .45rem 0; border-radius: 2px; background: #fbf8f1; color: #23201c;
+    .vl-box { position: absolute; left: 0; bottom: 0; width: var(--w); height: 100%; transform-style: preserve-3d;
+      transform-origin: var(--w) 50% 0; transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+    .vl-edge { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px 0; border-radius: 4px;
+      background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,0) 35%, rgba(0,0,0,.25)), var(--tape);
+      box-shadow: inset 1px 0 0 rgba(255,255,255,.25), inset -2px 0 0 rgba(0,0,0,.3), 3px 0 5px -2px rgba(0,0,0,.7);
+      -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+    .vl-turn { position: absolute; left: var(--w); bottom: 0; width: var(--fw); transform-origin: 0 50%; transform: rotateY(90deg);
+      -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+    .vl-spine-label { height: 100%; width: 42px; padding: .45rem 0; border-radius: 2px; background: #fbf8f1; color: #23201c;
       writing-mode: vertical-rl; transform: rotate(180deg);
       font-family: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive; font-size: 1rem; line-height: 19px; text-align: center; white-space: normal; overflow: hidden; display: flex; align-items: center; justify-content: center;
       box-shadow: 0 1px 1px rgba(0,0,0,.25); }
-    .vl-spine-vol { display: none; }
     .vl-spine.soon { cursor: default; filter: grayscale(.4); opacity: .7; }
-    /* The full face hides edge-on; on hover it swings out from the spine like a door. */
-    .vl-spine .vl-tape { position: absolute; left: 0; bottom: 0; width: 270px; z-index: 5; pointer-events: none; opacity: 0;
-      transform: perspective(900px) rotateY(84deg); transform-origin: 0 50%;
-      transition: transform .38s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
-    .vl-spine:hover, .vl-spine:focus-visible, .vl-spine.lift { z-index: 6; }
-    .vl-spine:not(.soon):hover .vl-tape, .vl-spine:focus-visible .vl-tape, .vl-spine.lift .vl-tape { opacity: 1; transform: perspective(900px) rotateY(0deg); }
+    .vl-turn { height: calc(var(--fw) / 1.58); }
+    .vl-spine .vl-tape { position: absolute; left: 0; bottom: 0; width: 100%; }
+    /* turned toward you: the box rotates a quarter turn, the face lands where the slot now is */
+    .vl-spine:not(.soon):hover, .vl-spine:focus-visible, .vl-spine.lift { width: var(--fw); z-index: 6; }
+    .vl-spine:not(.soon):hover .vl-box, .vl-spine:focus-visible .vl-box, .vl-spine.lift .vl-box { transform: translateX(calc(var(--w) * -1)) rotateY(-90deg); }
     .vl-spine:hover .vl-reel::after { animation: vl-spin 1.6s linear infinite; }
     .vl-stage.focusing .vl-spine:not(.lift) { opacity: 0; transition: opacity .25s ease; pointer-events: none; }
-    .vl-stage.focusing .vl-spine.lift { background: transparent; box-shadow: none; }
-    .vl-stage.focusing .vl-spine.lift > :not(.vl-tape) { opacity: 0; }
     .vl-shelf .vl-tape-body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 6px 10px -4px rgba(0,0,0,.7); }
     @media (max-width: 760px) { .vl-shelf { grid-template-columns: minmax(0, 1fr); } }
     .vl-tape { position: relative; display: block; width: 100%; aspect-ratio: 1.58; border: 0; padding: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left;
@@ -196,6 +199,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=13"></script>
+  <script type="module" src="js/videos.js?v=14"></script>
 </body>
 </html>
