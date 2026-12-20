@@ -79,7 +79,8 @@
     /* Tapes stand upright like books. Each is a small 3D box: the thin edge faces you and the
        cassette face is its side. Hover turns the box toward you and widens its slot,
        which slides the tapes on its right out of the way. */
-    .vl-stack { grid-column: 1 / -1; justify-self: start; display: flex; align-items: flex-end; gap: 5px; min-height: 1px; }
+    .vl-stack.right { justify-self: end; }
+    .vl-stack { grid-row: 1; grid-column: 1 / -1; justify-self: start; display: flex; align-items: flex-end; gap: 5px; min-height: 1px; }
     .vl-spine { --w: 54px; --fw: 270px; position: relative; display: block; flex: 0 0 auto; width: var(--w); height: 182px; border: 0; padding: 0; background: none; font: inherit; cursor: pointer;
       perspective: 1100px; perspective-origin: 50% 40%; transition: width .5s cubic-bezier(.3,.7,.2,1); }
     .vl-stack .vl-spine:nth-child(3n+2) { height: 174px; }
@@ -200,6 +201,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=16"></script>
+  <script type="module" src="js/videos.js?v=17"></script>
 </body>
 </html>

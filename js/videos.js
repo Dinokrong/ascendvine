@@ -23,6 +23,7 @@ let all = [];       // every row, all courses
 let course = '';
 let lessons = [];   // videos in the chosen course, in order
 let files = [];
+let meta = {}; // per-course look and shelf spot from the database (only rows you're allowed to see)
 let current = -1;
 
 function fileButton(f) {
@@ -33,11 +34,13 @@ function fileButton(f) {
 function renderFiles(lesson) {
   const forLesson = files.filter((f) => f.module_no === lesson.module_no && f.lesson_no === lesson.lesson_no);
   const forModule = files.filter((f) => f.module_no === lesson.module_no && f.lesson_no == null);
+  const forCourse = lesson.module_no === 0 ? [] : files.filter((f) => f.module_no === 0);
   const box = document.getElementById('vl-files');
   box.innerHTML =
     '<h3>Files for this lesson</h3>' +
     (forLesson.length ? '<div class="vl-file-list">' + forLesson.map(fileButton).join('') + '</div>' : '<p class="vl-none">No files for this lesson.</p>') +
-    (forModule.length ? '<h3 style="margin-top:1rem">' + esc(lesson.module) + ' · module files</h3><div class="vl-file-list">' + forModule.map(fileButton).join('') + '</div>' : '');
+    (forModule.length ? '<h3 style="margin-top:1rem">' + esc(lesson.module) + ' · module files</h3><div class="vl-file-list">' + forModule.map(fileButton).join('') + '</div>' : '') +
+    (forCourse.length ? '<h3 style="margin-top:1rem">' + esc(forCourse[0].module) + ' · course files</h3><div class="vl-file-list">' + forCourse.map(fileButton).join('') + '</div>' : '');
 }
 
 function play(index, autoplay) {
@@ -77,7 +80,11 @@ function courseList() {
   const names = [...new Set(all.map((r) => r.course))];
   const list = COURSES.map((c) => ({ ...c, ready: names.includes(c.name) }));
   names.filter((n) => !COURSES.some((c) => c.name === n)).forEach((n) => list.push({ name: n, blurb: '', ready: true }));
-  return list.filter((c) => c.ready || c.soon);
+  return list.filter((c) => c.ready || c.soon).map((c) => {
+    const m = meta[c.name] || {};
+    const pick = Object.fromEntries(Object.entries(m).filter(([, v]) => v != null));
+    return { ...c, ...pick };
+  });
 }
 
 function renderCourses() {
@@ -138,6 +145,8 @@ async function start() {
     .order('module_no').order('lesson_no', { nullsFirst: false }).order('title');
   if (error) { root.innerHTML = '<p class="vl-message">Could not load the library: ' + esc(error.message) + '</p>'; return; }
   all = data;
+  const extra = await supabase.from('video_courses').select('name, shelf, align, color, label, spine, blurb');
+  meta = Object.fromEntries((extra.data || []).map((m) => [m.name, m]));
   if (!all.some((r) => r.kind === 'video')) { root.innerHTML = '<p class="vl-message">No videos yet.</p>'; return; }
 
   // One-time move of the old single-course "last lesson" into the per-course key.
@@ -188,11 +197,24 @@ function renderShelf() {
   const url = new URL(location.href); url.searchParams.delete('course'); history.replaceState(null, '', url);
   // A tall bookcase, 3 tapes per shelf. Extra empty shelves run past the bottom of the page,
   // so you only ever see part of the bookcase.
-  const tapes = courseList().map(cassette);
+  // Tapes stand upright side by side like books. A course can ask for a shelf and side
+  // (from the database); the rest fill shelves from the left, up to 12 per shelf.
+  const shelves = [];
+  const at = (i) => (shelves[i] ||= { left: [], right: [] });
+  const list = courseList();
+  list.filter((c) => c.shelf > 0).forEach((c) => at(c.shelf - 1)[c.align === 'right' ? 'right' : 'left'].push(cassette(c)));
+  let r = 0;
+  list.filter((c) => !(c.shelf > 0)).forEach((c) => {
+    while (at(r).left.length + at(r).right.length >= 12) r++;
+    at(r).left.push(cassette(c));
+  });
+  for (let i = 0; i < shelves.length; i++) at(i);
+  const rows = shelves.length + 3;
   let html = '';
-  // Tapes stand upright side by side like books, up to 12 per shelf.
-  const rows = Math.max(1, Math.ceil(tapes.length / 12)) + 3;
-  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf"><div class="vl-stack">' + tapes.slice(r * 12, r * 12 + 12).join('') + '</div></div>';
+  for (let i = 0; i < rows; i++) {
+    const s = shelves[i] || { left: [], right: [] };
+    html += '<div class="vl-shelf"><div class="vl-stack">' + s.left.join('') + '</div><div class="vl-stack right">' + s.right.join('') + '</div></div>';
+  }
   root.innerHTML = '<div class="vl-stage">' + html + '</div>';
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
