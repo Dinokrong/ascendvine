@@ -169,9 +169,12 @@ function cassette(c) {
       '<span class="vl-tape-foot"></span>' +
     '</span>';
   const style = ' style="--tape:' + (c.ready ? (c.color || '#3a3f4b') : '#b9b4ad') + '"';
+  // Standing on the shelf you only see the tape's edge with its handwritten title; hovering swings the face out.
+  const spine = '<span class="vl-spine-label">' + esc(c.name) + '</span><span class="vl-spine-vol">' + esc(c.label || '') + '</span>';
+  const face = '<span class="vl-tape' + (c.ready ? '' : ' soon') + '" aria-hidden="true">' + inner + '</span>';
   return c.ready
-    ? '<button type="button" class="vl-tape" data-course="' + esc(c.name) + '"' + style + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + inner + '</button>'
-    : '<div class="vl-tape soon"' + style + ' aria-disabled="true">' + inner + '</div>';
+    ? '<button type="button" class="vl-spine" data-course="' + esc(c.name) + '"' + style + ' aria-label="Open ' + esc(c.name) + '" title="' + esc(c.blurb || '') + '">' + spine + face + '</button>'
+    : '<div class="vl-spine soon"' + style + ' aria-disabled="true">' + spine + face + '</div>';
 }
 function renderShelf() {
   course = null;
@@ -179,9 +182,10 @@ function renderShelf() {
   // A tall bookcase, 3 tapes per shelf. Extra empty shelves run past the bottom of the page,
   // so you only ever see part of the bookcase.
   const tapes = courseList().map(cassette);
-  const rows = Math.max(1, Math.ceil(tapes.length / 3)) + 3;
   let html = '';
-  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf">' + tapes.slice(r * 3, r * 3 + 3).join('') + '</div>';
+  // Tapes stand upright side by side like books, up to 16 per shelf.
+  const rows = Math.max(1, Math.ceil(tapes.length / 16)) + 3;
+  for (let r = 0; r < rows; r++) html += '<div class="vl-shelf"><div class="vl-stack">' + tapes.slice(r * 16, r * 16 + 16).join('') + '</div></div>';
   root.innerHTML = '<div class="vl-stage">' + html + '</div>';
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -207,8 +211,11 @@ function closeCourse() {
     renderShelf();
     window.scrollTo({ top: 0 });
     const shelf = root.querySelector('.vl-stage');
-    const t = [...shelf.querySelectorAll('[data-course]')].find((x) => x.dataset.course === name);
-    if (!t) return;
+    const sp = [...shelf.querySelectorAll('[data-course]')].find((x) => x.dataset.course === name);
+    if (!sp) return;
+    const t = sp.querySelector('.vl-tape');
+    shelf.classList.add('still');
+    sp.classList.add('lift');
     const r = t.getBoundingClientRect(), box = shelf.getBoundingClientRect();
     t.style.setProperty('--tx', Math.round(box.left + box.width / 2 - (r.left + r.width / 2)) + 'px');
     t.style.setProperty('--ty', Math.round(Math.min(innerHeight, box.bottom) / 2 + Math.max(0, box.top) / 2 - (r.top + r.height / 2)) + 'px');
@@ -221,6 +228,7 @@ function closeCourse() {
       setTimeout(() => { t.classList.add('closing'); t.classList.remove('landing', 'opening'); }, 120); // glides home
       setTimeout(() => shelf.classList.remove('focusing'), 200);                                 // other tapes return
       setTimeout(() => t.classList.remove('closing'), 800);
+      setTimeout(() => sp.classList.remove('lift'), 900);                                         // lies back down
     }, 16);
   }, 150);
 }
@@ -254,7 +262,7 @@ function buildCourseView() {
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest('.vl-stage [data-course]');
-  if (t && !t.closest('.focusing')) openCourse(t.dataset.course, t);
+  if (t && !t.closest('.focusing')) { t.classList.add('lift'); openCourse(t.dataset.course, t.querySelector('.vl-tape')); }
 });
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.vl-player')) e.preventDefault(); });
 

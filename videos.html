@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="theme.css?v=3">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
   <style>
     .vl-page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
     .vl-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
@@ -73,9 +75,32 @@
         repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 120px),
         linear-gradient(180deg, #1f1109, #2e1a0e);
       box-shadow: inset 0 14px 28px rgba(0,0,0,.65), inset 10px 0 18px -8px rgba(0,0,0,.6), inset -10px 0 18px -8px rgba(0,0,0,.6); }
-    .vl-shelf .vl-tape { width: 100%; max-width: 270px; justify-self: center; }
+    /* Tapes stand upright like books. Each shows its tall, thin edge with a handwritten title. */
+    .vl-stack { grid-column: 1 / -1; justify-self: start; display: flex; align-items: flex-end; gap: 5px; min-height: 1px; }
+    .vl-spine { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 54px; height: 182px; border: 0; padding: 10px 0; font: inherit; cursor: pointer;
+      border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,0) 35%, rgba(0,0,0,.25)), var(--tape);
+      box-shadow: inset 1px 0 0 rgba(255,255,255,.25), inset -2px 0 0 rgba(0,0,0,.3), 3px 0 5px -2px rgba(0,0,0,.7);
+      transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+    .vl-stack .vl-spine:nth-child(3n+2) { height: 174px; }
+    .vl-stack .vl-spine:nth-child(4n+3) { height: 188px; }
+    .vl-spine:hover { transform: translateY(-6px); }
+    .vl-spine-label { flex: 1; min-height: 0; max-height: 100%; width: 42px; padding: .45rem 0; border-radius: 2px; background: #fbf8f1; color: #23201c;
+      writing-mode: vertical-rl; transform: rotate(180deg);
+      font-family: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive; font-size: 1rem; line-height: 19px; text-align: center; white-space: normal; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 1px 1px rgba(0,0,0,.25); }
+    .vl-spine-vol { display: none; }
+    .vl-spine.soon { cursor: default; filter: grayscale(.4); opacity: .7; }
+    /* The full face hides edge-on; on hover it swings out from the spine like a door. */
+    .vl-spine .vl-tape { position: absolute; left: 0; bottom: 0; width: 270px; z-index: 5; pointer-events: none; opacity: 0;
+      transform: perspective(900px) rotateY(84deg); transform-origin: 0 50%;
+      transition: transform .38s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
+    .vl-spine:hover, .vl-spine:focus-visible, .vl-spine.lift { z-index: 6; }
+    .vl-spine:not(.soon):hover .vl-tape, .vl-spine:focus-visible .vl-tape, .vl-spine.lift .vl-tape { opacity: 1; transform: perspective(900px) rotateY(0deg); }
+    .vl-spine:hover .vl-reel::after { animation: vl-spin 1.6s linear infinite; }
+    .vl-stage.focusing .vl-spine:not(.lift) { opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+    .vl-stage.focusing .vl-spine.lift { background: transparent; box-shadow: none; }
+    .vl-stage.focusing .vl-spine.lift > :not(.vl-tape) { opacity: 0; }
     .vl-shelf .vl-tape-body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 6px 10px -4px rgba(0,0,0,.7); }
-    .vl-stage.focusing .vl-tape:not(.opening):not(.closing) { opacity: 0; transform: scale(.92); pointer-events: none; }
     @media (max-width: 760px) { .vl-shelf { grid-template-columns: minmax(0, 1fr); } }
     .vl-tape { position: relative; display: block; width: 100%; aspect-ratio: 1.58; border: 0; padding: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left;
       transform-origin: 50% 100%; transition: opacity .3s ease, transform .5s cubic-bezier(.65,0,.35,1); }
@@ -116,11 +141,11 @@
     .vl-tape.soon { cursor: default; filter: grayscale(.4); opacity: .7; }
     .vl-tape.soon:hover .vl-tape-body { transform: none; }
     /* open / close: glide to the middle and zoom in (and back) */
-    .vl-tape.opening { z-index: 4; pointer-events: none; transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.35); }
-    .vl-tape.opened { transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.8); opacity: 0; transition: transform .22s ease-in, opacity .22s ease-in; }
+    .vl-spine.lift .vl-tape.opening { z-index: 4; pointer-events: none; transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.35); }
+    .vl-spine.lift .vl-tape.opened { transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.8); opacity: 0; transition: transform .22s ease-in, opacity .22s ease-in; }
     .vl-tape.opening, .vl-tape.landing, .vl-tape.closing { will-change: transform, opacity; }
-    .vl-tape.landing { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out; }
-    .vl-tape.closing { z-index: 4; pointer-events: none; transition: opacity .2s ease, transform .42s cubic-bezier(.3,0,.2,1) .06s; }
+    .vl-spine.lift .vl-tape.landing { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out; }
+    .vl-spine.lift .vl-tape.closing { z-index: 4; pointer-events: none; transition: opacity .2s ease, transform .42s cubic-bezier(.3,0,.2,1) .06s; }
     .vl-stage.still .vl-tape { transition: none !important; }
     .vl-layout { animation: vl-zoom .35s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 0; }
     .vl-layout.leaving { animation: vl-zoom-out .18s cubic-bezier(.4,0,1,1) forwards; }
@@ -171,6 +196,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=11"></script>
+  <script type="module" src="js/videos.js?v=13"></script>
 </body>
 </html>
