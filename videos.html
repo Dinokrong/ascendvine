@@ -81,11 +81,11 @@
     .vl-stack.right { justify-self: end; }
     .vl-stack { grid-row: 1; grid-column: 1 / -1; justify-self: start; display: flex; align-items: flex-end; gap: 5px; min-height: 1px; }
     .vl-spine { --w: 54px; --fw: 270px; position: relative; display: block; flex: 0 0 auto; width: var(--w); height: 182px; border: 0; padding: 0; background: none; font: inherit; cursor: pointer;
-      perspective: 1100px; perspective-origin: 50% 40%; transition: width .5s cubic-bezier(.3,.7,.2,1); }
+      perspective: 1100px; perspective-origin: 50% 40%; transition: width .75s cubic-bezier(.3,.7,.2,1); }
     .vl-stack .vl-spine:nth-child(3n+2) { height: 174px; }
     .vl-stack .vl-spine:nth-child(4n+3) { height: 188px; }
     .vl-box { position: absolute; left: 0; bottom: 0; width: var(--w); height: 100%; transform-style: preserve-3d;
-      transform-origin: var(--w) 50% 0; transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+      transform-origin: var(--w) 50% 0; transition: transform .75s cubic-bezier(.3,.7,.2,1); }
     .vl-edge { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px 0; border-radius: 4px;
       background: linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,0) 35%, rgba(0,0,0,.25)), var(--tape);
       box-shadow: inset 1px 0 0 rgba(255,255,255,.25), inset -2px 0 0 rgba(0,0,0,.3), 3px 0 5px -2px rgba(0,0,0,.7);
@@ -103,7 +103,7 @@
     .vl-spine:not(.soon):hover, .vl-spine:focus-visible, .vl-spine.lift { width: var(--fw); z-index: 6; }
     .vl-spine:not(.soon):hover .vl-box, .vl-spine:focus-visible .vl-box, .vl-spine.lift .vl-box { transform: translateX(calc(var(--w) * -1)) rotateY(-90deg); }
     .vl-spine:hover .vl-reel::after { animation: vl-spin 1.6s linear infinite; }
-    .vl-stage.focusing .vl-spine:not(.lift) { opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+    .vl-stage.focusing .vl-spine:not(.lift) { opacity: 0; transition: opacity .45s ease; pointer-events: none; }
     .vl-shelf .vl-tape-body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 6px 10px -4px rgba(0,0,0,.7); }
     @media (max-width: 760px) { .vl-shelf { grid-template-columns: minmax(0, 1fr); } }
     .vl-tape { position: relative; display: block; width: 100%; aspect-ratio: 1.58; border: 0; padding: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left;
@@ -116,7 +116,7 @@
         radial-gradient(circle at 94.5% 92%, rgba(0,0,0,.35) 0 2.5px, rgba(255,255,255,.35) 3px, transparent 3.5px),
         linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%, rgba(0,0,0,.12)), var(--tape);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.18), 0 18px 30px -16px rgba(30,20,10,.55);
-      transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
+      transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .5s ease; }
     /* paper label across the top */
     .vl-tape-label { position: absolute; left: 9%; right: 9%; top: 9%; height: 58%; border-radius: 6px; padding: .55rem .75rem 0;
       background: repeating-linear-gradient(#fbf8f1 0 17px, #ece4d4 17px 18px) 0 2.1rem / 100% calc(100% - 2.1rem) no-repeat, #fbf8f1;
@@ -146,10 +146,10 @@
     .vl-tape.soon:hover .vl-tape-body { transform: none; }
     /* open / close: glide to the middle and zoom in (and back) */
     .vl-spine.lift .vl-tape.opening { z-index: 4; pointer-events: none; transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.35); }
-    .vl-spine.lift .vl-tape.opened { transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.8); opacity: 0; transition: transform .22s ease-in, opacity .22s ease-in; }
+    .vl-spine.lift .vl-tape.opened { transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.8); opacity: 0; transition: transform .32s ease-in, opacity .32s ease-in; }
     .vl-tape.opening, .vl-tape.landing, .vl-tape.closing { will-change: transform, opacity; }
-    .vl-spine.lift .vl-tape.landing { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out; }
-    .vl-spine.lift .vl-tape.closing { z-index: 4; pointer-events: none; transition: opacity .2s ease, transform .42s cubic-bezier(.3,0,.2,1) .06s; }
+    .vl-spine.lift .vl-tape.landing { transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .35s ease-out; }
+    .vl-spine.lift .vl-tape.closing { z-index: 4; pointer-events: none; transition: opacity .35s ease, transform .9s cubic-bezier(.4,0,.2,1) .06s; }
     .vl-stage.still .vl-tape { transition: none !important; }
     .vl-layout { animation: vl-zoom .35s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 0; }
     .vl-layout.leaving { animation: vl-zoom-out .18s cubic-bezier(.4,0,1,1) forwards; }
@@ -200,6 +200,6 @@
 
 
   <script src="app.js?v=38"></script>
-  <script type="module" src="js/videos.js?v=21"></script>
+  <script type="module" src="js/videos.js?v=22"></script>
 </body>
 </html>
