@@ -313,11 +313,12 @@ function openNote() {
   wrap.className = 'vl-letter-wrap';
   wrap.innerHTML = '<div class="vl-env" role="dialog" aria-label="Letter">' +
     '<div class="vl-env-flap"></div><div class="vl-env-back"></div>' +
-    '<div class="vl-letter"><button type="button" class="vl-letter-close" aria-label="Close">×</button>' +
+    '<div class="vl-letter-clip"><div class="vl-letter"><button type="button" class="vl-letter-close" aria-label="Close">×</button>' +
     '<h2>How to use this shelf</h2>' +
     '<p>For Accounting and Corporate Finance, use the WSP packets (Vol. 1 and Vol. 2). They go deep on each topic.</p>' +
     '<p>Lumovest is the more general, cohesive course. It builds intuition across all the technicals, plus modeling.</p>' +
-    '<p>If the WSP packets feel a little complicated or less intuitive, make sure to check out Lumovest.</p></div>' +
+    '<p>If the WSP packets feel a little complicated or less intuitive, make sure to check out Lumovest.</p>' +
+    '<p>Personally, I would recommend going through Lumovest, and using the WSP packets if you need to or just want to check them out.</p></div></div>' +
     '<div class="vl-env-front"></div></div>';
   const close = () => { if (wrap.classList.contains('out')) return; wrap.classList.add('out'); document.removeEventListener('keydown', esc); setTimeout(() => wrap.remove(), 760); };
   const esc = (e) => { if (e.key === 'Escape') close(); };
