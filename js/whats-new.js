@@ -3,18 +3,18 @@
 const RELEASE = '2026-12-library-2';
 const SHOW_UNTIL = new Date('2027-02-28T23:59:59');
 const KEY = 'avine-whats-new-seen-' + RELEASE;
-const PAST_WORK_ROLES = ['analyst', 'associate', 'vp', 'senior', 'president', 'admin'];
 
-// [title, text, roles that see it (optional)]
+// [title, text, pastWorkOnly]
 const ALL_ITEMS = [
   ['Video Library', 'Click Videos in the top menu. Full courses sit on a cassette shelf: Lumovest for intuition across all the technicals and modeling, plus WSP packets for Accounting, Corporate Finance and PowerPoint. Lessons come with their practice files to download. Open the letter on the shelf for a quick guide on where to start.'],
   ['Practice Video Interview', 'In the Question Bank, click "Practice Video Interview" on any question to record yourself answering it. You get a transcript plus feedback on pace, filler words and key terms. The video stays on your device and is never uploaded or saved.'],
-  ['AIG Past Work', 'Click Past Work in the top menu to browse past AIG pitches and decks, organized by semester on a bookshelf.', PAST_WORK_ROLES],
+  ['AIG Past Work', 'Click Past Work in the top menu to browse past AIG pitches and decks, organized by semester on a bookshelf.', true],
 ];
 
 // Remembered on the account (so it never repeats on another device) and in this browser.
-export async function maybeShowWhatsNew(roles = []) {
-  const ITEMS = ALL_ITEMS.filter((it) => !it[2] || it[2].some((r) => roles.includes(r)));
+export async function maybeShowWhatsNew(pastWorkOk = Promise.resolve(false)) {
+  const canPastWork = await pastWorkOk;
+  const ITEMS = ALL_ITEMS.filter((it) => !it[2] || canPastWork);
   const forced = new URLSearchParams(location.search).has('whatsnew');
   let seenHere = false;
   try { seenHere = !!localStorage.getItem(KEY); } catch {}

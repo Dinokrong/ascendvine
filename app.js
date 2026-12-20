@@ -28,7 +28,11 @@
       }
 
       document.documentElement.style.visibility = '';
-      import('./js/whats-new.js?v=3').then(function(m) { m.maybeShowWhatsNew(roles); }).catch(function() {});
+      // Past Work goes by this semester's role only (same check the database uses), not past semesters.
+      var pastWorkOk = (has('admin') || has('president') || has('senior') || has('vp') || has('associate') || has('analyst'))
+        ? auth.supabase.rpc('can_see_resources').then(function(r) { return r.data === true; }, function() { return false; })
+        : Promise.resolve(false);
+      import('./js/whats-new.js?v=4').then(function(m) { m.maybeShowWhatsNew(pastWorkOk); }).catch(function() {});
       var board = new URLSearchParams(window.location.search).get('board') === 'practice' ? 'practice' : 'quiz';
 
       // A nav item that shows its links underneath on hover (or tap on phones).
@@ -59,8 +63,12 @@
       // Video Library: open to every approved account. AIG Past Work: analysts and up. Both sit at the start of the menu.
       if (navCenter && !navCenter.querySelector('[href="videos.html"]')) {
         navCenter.insertAdjacentHTML('afterbegin',
-          '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos</a>' +
-          ((has('admin') || has('president') || has('senior') || has('vp') || has('associate') || has('analyst')) ? '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Past Work</a>' : ''));
+          '<a href="videos.html"' + (page === 'videos.html' ? ' class="active"' : '') + '>Videos</a>');
+        pastWorkOk.then(function(ok) {
+          var vids = navCenter.querySelector('[href="videos.html"]');
+          if (ok && vids && !navCenter.querySelector('[href="resources.html"]'))
+            vids.insertAdjacentHTML('afterend', '<a href="resources.html"' + (page === 'resources.html' ? ' class="active"' : '') + '>Past Work</a>');
+        });
       }
 
       // Interview Practice beta: admins only, loaded only on the Question Bank.
