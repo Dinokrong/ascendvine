@@ -15,6 +15,9 @@ let pitches = [];          // all pitches from the database
 let byId = new Map();      // drive_id -> pitch
 let updated = null;
 let canEdit = false;        // only admins can type a missing pitch-day price
+let dashboardFn = 'pitch_dashboard';
+// Preview mode (not a member): same numbers, keyed by stand-in IDs instead of Drive IDs.
+export function usePublic() { dashboardFn = 'pitch_dashboard_public'; }
 let panel = null;
 let scope = { label: '', ids: null }; // semester chosen in the chips (null = all)
 let semOf = new Map();                // drive_id -> { name, order } from the folder
@@ -241,7 +244,7 @@ export function decorate(filesEl) {
 export async function mountTracker(panelEl, filesEl) {
   panel = panelEl;
   panel.innerHTML = '<p class="pt-empty">Loading P&L…</p>';
-  const { data, error } = await supabase.rpc('pitch_dashboard');
+  const { data, error } = await supabase.rpc(dashboardFn);
   if (error || !data) { panel.innerHTML = '<p class="pt-empty">Could not load prices.</p>'; return; }
   pitches = data.pitches || []; updated = data.updated; canEdit = !!data.can_edit;
   byId = new Map(pitches.map((p) => [p.drive_id, p]));
@@ -275,7 +278,7 @@ export async function mountTracker(panelEl, filesEl) {
     f.querySelector('button').disabled = true;
     const { error: err } = await supabase.from('stock_pitches').update({ entry_price_override: v, updated_at: new Date().toISOString() }).eq('drive_id', f.dataset.id);
     if (err) { f.querySelector('button').disabled = false; return; }
-    const { data: fresh } = await supabase.rpc('pitch_dashboard');
+    const { data: fresh } = await supabase.rpc(dashboardFn);
     if (fresh) { pitches = fresh.pitches || []; byId = new Map(pitches.map((p) => [p.drive_id, p])); }
     filesEl.querySelectorAll('.pt-tag').forEach((t) => t.remove()); decorate(filesEl);
     showStock(byId.get(f.dataset.id));

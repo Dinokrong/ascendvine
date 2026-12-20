@@ -1,6 +1,8 @@
-// AIG Past Work (analysts and up): a bookshelf of folders built from the club's Drive.
-// Only names, folders and Drive IDs are stored (resource_library, admins only). Files open in Google Drive's viewer.
-import { supabase, requireApprovedUser } from './auth-client.js';
+// AIG Past Work: a bookshelf of folders built from the club's Drive.
+// Members (analysts and up, alumni) can open files. Everyone else, signed in or not, gets a preview:
+// the same shelves, names and stock P&L, but from past_work_public(), which has no Drive IDs,
+// so files can't be opened; clicking one asks them to sign in.
+import { supabase, getVerifiedUser } from './auth-client.js';
 
 const root = document.getElementById('rl-root');
 const viewer = document.getElementById('rl-viewer');
@@ -21,10 +23,12 @@ const preview = (id) => 'https://drive.google.com/file/d/' + enc(id) + '/preview
 const download = (id) => 'https://drive.google.com/uc?export=download&id=' + enc(id);
 
 let rows = [];
+let guest = false;     // preview mode: no Drive IDs, files locked
 let openShelf = null;
 let semFilter = '';
 
 function img(id, ext) {
+  if (guest) return '<div class="rl-fallback ext-' + esc(ext) + '">' + esc(ext) + '</div>';
   // Drive's thumbnail; if it can't load, show a colored tile with the file type instead.
   // Once loaded, the holder takes the file's real shape (wide slides stay wide, tall pages stay tall).
   return '<img src="' + thumb(id) + '" alt="" loading="lazy" referrerpolicy="no-referrer" ' +
@@ -134,9 +138,9 @@ function openFolder(key, fromEl) {
     renderInside();
     warmUp();
     if (key === 'pitches') {
-      import('./pitch-tracker.js?v=4').then((m) => {
+      import('./pitch-tracker.js?v=5').then((m) => {
         if (openShelf !== 'pitches' || !document.getElementById('pt-panel')) return;
-        tracker = m; m.setSemesters(new Map(rows.filter((r) => r.shelf === 'pitches').map((r) => [r.drive_id, { name: r.semester, order: r.semester_order }])), (s) => { semFilter = s; renderInside(document.getElementById('rl-search')?.value || ''); window.scrollTo({ top: 0, behavior: 'smooth' }); }); m.setScope(semFilter, semFilter ? rows.filter((r) => r.shelf === 'pitches' && r.semester === semFilter).map((r) => r.drive_id) : null); m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
+        tracker = m; if (guest) m.usePublic(); m.setSemesters(new Map(rows.filter((r) => r.shelf === 'pitches').map((r) => [r.drive_id, { name: r.semester, order: r.semester_order }])), (s) => { semFilter = s; renderInside(document.getElementById('rl-search')?.value || ''); window.scrollTo({ top: 0, behavior: 'smooth' }); }); m.setScope(semFilter, semFilter ? rows.filter((r) => r.shelf === 'pitches' && r.semester === semFilter).map((r) => r.drive_id) : null); m.mountTracker(document.getElementById('pt-panel'), document.getElementById('rl-files'));
       }).catch(() => { const p = document.getElementById('pt-panel'); if (p) p.innerHTML = '<p class="pt-empty">Could not load the P&amp;L tracker.</p>'; });
     }
     window.scrollTo({ top: 0 });
@@ -204,14 +208,14 @@ let hoverTimer = null;
 function prefetchOnHover(e) {
   const c = e.target.closest && e.target.closest('.rl-card[data-id]');
   clearTimeout(hoverTimer);
-  if (!c) return;
+  if (!c || guest) return;
   const r = rows.find((x) => x.drive_id === c.dataset.id);
   if (r && r.ext === 'pdf' && !fileBytes.has(r.drive_id)) hoverTimer = setTimeout(() => { fetchBytes(r.drive_id); getPdfLib().catch(() => {}); }, 120);
 }
 // Opening a folder: load the PDF viewer and wake the file function in the background.
 let warmed = false;
 function warmUp() {
-  if (warmed) return; warmed = true;
+  if (warmed || guest) return; warmed = true;
   const go = () => { getPdfLib().catch(() => {}); supabase.functions.invoke('resource-file', { body: { id: 'warmup' } }).catch(() => {}); };
   (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(go);
 }
@@ -300,28 +304,51 @@ modeBox.addEventListener('click', (e) => {
   else showSpread(currentFile, 1);
 });
 
+// Clicking a file in preview mode: ask them to sign in; nothing opens.
+let lockTimer = null;
+function showLocked(signedIn) {
+  let t = document.querySelector('.rl-lock');
+  if (!t) { t = document.createElement('div'); t.className = 'rl-lock'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = signedIn
+    ? 'Opening files is for AIG members.'
+    : 'Sign in as an AIG member to open files.<a href="index.html">Sign in</a>';
+  t.classList.add('show');
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
 async function start() {
-  const user = await requireApprovedUser();
-  if (!user) return;
-  const ok = await supabase.rpc('can_see_resources');
-  if (ok.data !== true) {
-    root.innerHTML = '<p class="vl-message">AIG Past Work is open to analysts, associates, VPs, seniors and presidents.</p>';
-    return;
+  const user = await getVerifiedUser();
+  const member = user ? (await supabase.rpc('can_see_resources')).data === true : false;
+  guest = !member;
+  let data, error;
+  if (member) {
+    ({ data, error } = await supabase.from('resource_library')
+      .select('drive_id, shelf, shelf_order, semester_order, semester, grp, title, ext, file_date')
+      .order('shelf_order').order('semester_order', { ascending: false }).order('title'));
+  } else {
+    ({ data, error } = await supabase.rpc('past_work_public'));
+    document.body.classList.add('rl-public');
+    root.insertAdjacentHTML('beforebegin', '<div class="rl-guest">Preview: browse every folder and see how each pitch performed. Opening files is for AIG members.' +
+      (user ? '' : '<a href="index.html">Sign in →</a>') + '</div>');
   }
-  const { data, error } = await supabase.from('resource_library')
-    .select('drive_id, shelf, shelf_order, semester_order, semester, grp, title, ext, file_date')
-    .order('shelf_order').order('semester_order', { ascending: false }).order('title');
   if (error) { root.innerHTML = '<p class="vl-message">Could not load resources: ' + esc(error.message) + '</p>'; return; }
   rows = (data || []).filter((r) => SHELVES[r.shelf]);
   if (!rows.length) { root.innerHTML = '<p class="vl-message">No resources yet.</p>'; return; }
 
+  // No right-click menu or dragging on files (no "copy link", "open image in new tab", etc.).
+  for (const el of [root, viewer]) {
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+  }
   root.addEventListener('pointerover', prefetchOnHover);
   root.addEventListener('focusin', prefetchOnHover);
   root.addEventListener('click', (e) => {
     const f = e.target.closest('.rl-folder');
     if (f) return openFolder(f.dataset.shelf, f);
     const c = e.target.closest('.rl-card');
-    if (c) openFile(c.dataset.id);
+    if (c && guest) showLocked(!!user);
+    else if (c) openFile(c.dataset.id);
   });
   document.getElementById('rl-vclose').addEventListener('click', () => viewer.close());
   viewer.addEventListener('close', () => {
