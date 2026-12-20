@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="account.css">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="stylesheet" href="admin-board.css?v=2">
+  <link rel="stylesheet" href="admin-board.css?v=3">
 </head>
 <body>
   <nav class="navbar">
@@ -44,6 +44,16 @@
       <div id="pending-list" class="admin-list"></div>
     </section>
 
+    <section class="admin-section" id="alumni-section">
+      <h2>Invite alumni</h2>
+      <p class="board-note">Enter any email. They get an invite from Avine to set their name and password, and join as Alumni: videos, Question Bank, Study Guide, Past Work, and the leaderboards (view only). No quizzes or groups.</p>
+      <form id="alumni-form" class="alumni-form">
+        <input id="alumni-email" type="email" maxlength="254" placeholder="name@example.com" aria-label="Alumni email" required>
+        <button class="admin-action" type="submit">Send invite</button>
+      </form>
+      <div id="alumni-list" class="alumni-list"></div>
+    </section>
+
     <section class="admin-section">
       <h2>Groups</h2>
       <div class="board-tools">
@@ -61,7 +71,7 @@
 
     <section class="admin-section">
       <h2>Not in a group</h2>
-      <p class="board-note">Seniors, Admins, General members, and anyone without a role this semester. Click a card to change role or delete.</p>
+      <p class="board-note">Seniors, Admins, General members, Alumni, and anyone without a role this semester. Click a card to change role or delete.</p>
       <div id="others-list" class="others-list"></div>
     </section>
   </main>
@@ -124,7 +134,7 @@
   <script type="module">
     import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
 
-    const ROLES = ['admin', 'president', 'senior', 'vp', 'associate', 'analyst', 'general'];
+    const ROLES = ['admin', 'president', 'senior', 'vp', 'associate', 'analyst', 'general', 'alumni'];
     // My role in each semester I can manage: 'admin' (everything) or 'president' (groups only).
     const myRoleBySemester = {};
     let myId = null;
@@ -168,7 +178,7 @@
     }
 
     function roleLabel(role) {
-      return { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General' }[role] || role;
+      return { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General', alumni: 'Alumni' }[role] || role;
     }
 
     function roleOptions(selected) {
@@ -243,6 +253,8 @@
     function applyAccess() {
       const admin = isAdminHere();
       document.getElementById('pending-section').hidden = !admin;
+      document.getElementById('alumni-section').hidden = !admin;
+      if (admin) renderAlumniInvites();
       document.getElementById('new-semester-btn').hidden = !admin;
       document.getElementById('admin-intro').textContent = admin
         ? 'Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.'
@@ -269,6 +281,54 @@
         '</article>'
       ).join('');
     }
+
+    // Alumni invites: who was invited, and whether they've set up their account yet.
+    async function renderAlumniInvites() {
+      const box = document.getElementById('alumni-list');
+      const { data, error } = await supabase.from('alumni_invites').select('email, invited_at').order('invited_at', { ascending: false });
+      if (error || !data?.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<h3>Invited</h3>' + data.map(invite => {
+        const profile = profiles.find(item => (item.email || '').toLowerCase() === invite.email);
+        const named = profile && (profile.first_name || profile.last_name);
+        return '<div class="alumni-row">' +
+          '<span><strong>' + esc(named ? displayName(profile) : invite.email) + '</strong>' +
+          (named ? ' <small>' + esc(invite.email) + '</small>' : '') + '</span>' +
+          '<span class="alumni-status' + (named ? ' joined' : '') + '">' + (named ? 'Joined' : 'Invite sent ' + new Date(invite.invited_at).toLocaleDateString()) + '</span>' +
+          (named ? '' : '<button type="button" class="admin-action secondary alumni-resend" data-email="' + esc(invite.email) + '">Resend</button>') +
+        '</div>';
+      }).join('');
+    }
+
+    async function sendAlumniInvite(email, button) {
+      button.disabled = true;
+      try {
+        const { data, error } = await supabase.functions.invoke('invite-alumni', { body: { email, origin: window.location.origin } });
+        if (error) {
+          let text = error.message;
+          try { text = (await error.context.json()).error || text; } catch (ignore) {}
+          throw new Error(text);
+        }
+        showMessage((data?.resent ? 'Invite sent again to ' : 'Invite sent to ') + email + '. They join as Alumni once they set a password.', 'success');
+        await refresh();
+        return true;
+      } catch (error) {
+        showMessage(error.message || 'Could not send the invite.');
+        return false;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById('alumni-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = document.getElementById('alumni-email');
+      const email = input.value.trim().toLowerCase();
+      if (await sendAlumniInvite(email, event.target.querySelector('button'))) input.value = '';
+    });
+    document.getElementById('alumni-list').addEventListener('click', event => {
+      const button = event.target.closest('.alumni-resend');
+      if (button) sendAlumniInvite(button.dataset.email, button);
+    });
 
     const GROUP_ROLES = ['vp', 'associate', 'analyst'];
     const byId = id => profiles.find(profile => profile.id === id);
@@ -809,6 +869,6 @@
       document.querySelectorAll('.admin-section').forEach(section => section.hidden = true);
     }
   </script>
-  <script src="app.js?v=43"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+-- Alumni accounts (already applied to the live project as migration "alumni_invites").
+-- Admins invite any email from Admin → Members & Groups → Invite alumni (edge function
+-- invite-alumni). The invite creates the account approved with the Alumni role; the link opens
+-- reset-password.html to set a name and password. Alumni see Videos, the Question Bank,
+-- Study Guide, Past Work and the leaderboards (not ranked); no quizzes or groups.
+-- Self sign-up stays @emory.edu only: a non-Emory address is let in only when it's in
+-- alumni_invites AND the auth user was made by the server-side invite (invited_at is set).
+--
+-- What it does:
+--   * table alumni_invites (email, invited_by, invited_at); Admins can read it, only the server writes it
+--   * role 'alumni' added to semester_memberships / role_change_history checks and admin_set_member_role
+--   * is_allowed_email(email) = @emory.edu or invited; is_emory_user() now uses it
+--   * profiles_emory_email check replaced by trigger check_profile_email (same rule + invites)
+--   * handle_new_user approves invited alumni and adds them as Alumni to the current semester
+--   * new semesters copy the current semester's Alumni (trigger add_alumni_to_new_semester)
+--   * deleting an alumni account removes the invite (trigger forget_alumni_invite)
+--   * can_see_resources includes alumni
+-- See the migration history in Supabase for the full SQL.

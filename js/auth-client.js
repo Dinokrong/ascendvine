@@ -15,6 +15,12 @@ export function isEmoryEmail(email) {
   return /^[^@\s]+@emory\.edu$/i.test(String(email || '').trim());
 }
 
+// Sign-in and password resets take any email: invited alumni may use a non-Emory address.
+// The database decides who is allowed in.
+function isEmail(email) {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email || '').trim());
+}
+
 export function configurationError() {
   return 'Account setup is not connected yet. Add the Supabase project URL and anonymous key in js/supabase-config.js.';
 }
@@ -53,7 +59,7 @@ export async function signIn(email, password) {
   if (!isSupabaseConfigured || !supabase) throw new Error(configurationError());
 
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  if (!isEmoryEmail(normalizedEmail)) throw new Error('Use your @emory.edu email address.');
+  if (!isEmail(normalizedEmail)) throw new Error('Enter a valid email address.');
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email: normalizedEmail,
@@ -63,7 +69,7 @@ export async function signIn(email, password) {
   if (error) throw error;
   if (!data.user?.email_confirmed_at) {
     await supabase.auth.signOut();
-    throw new Error('Verify your Emory email before signing in.');
+    throw new Error('Verify your email before signing in.');
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -81,7 +87,7 @@ export async function signIn(email, password) {
     await supabase.auth.signOut();
     const message = profile.approval_status === 'rejected'
       ? 'This account request was not approved. Contact an administrator if you believe this is an error.'
-      : 'Your Emory email is verified. An administrator must approve your account before you can enter.';
+      : 'Your email is verified. An administrator must approve your account before you can enter.';
     throw new Error(message);
   }
 
@@ -92,7 +98,7 @@ export async function sendPasswordReset(email) {
   if (!isSupabaseConfigured || !supabase) throw new Error(configurationError());
 
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  if (!isEmoryEmail(normalizedEmail)) throw new Error('Use your @emory.edu email address.');
+  if (!isEmail(normalizedEmail)) throw new Error('Enter a valid email address.');
 
   const redirectTo = new URL('reset-password.html', window.location.href).href;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo });
@@ -120,7 +126,7 @@ async function loadVerifiedUser() {
   if (!isSupabaseConfigured || !supabase) return null;
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
-  if (!data.user.email_confirmed_at || !isEmoryEmail(data.user.email)) return null;
+  if (!data.user.email_confirmed_at) return null;
   return data.user;
 }
 
@@ -203,7 +209,7 @@ async function loadMemberships() {
 
   const { data, error } = await supabase
     .from('semester_memberships')
-    .select('role, semesters(name, starts_on, ends_on)')
+    .select('role, semesters(name, starts_on, ends_on, is_active)')
     .eq('user_id', user.id);
 
   if (error) throw error;
