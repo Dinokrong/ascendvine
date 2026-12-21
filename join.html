@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Avine — Join</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="theme.css?v=3">
+</head>
+<body>
+  <main class="account-page">
+    <div class="account-shell">
+      <a class="account-brand" href="index.html">Avine</a>
+      <section class="account-card">
+        <h1 id="join-heading">Opening your invite…</h1>
+        <p class="account-intro" id="join-intro">One moment.</p>
+        <div class="account-message" id="join-message" role="status" aria-live="polite"></div>
+        <p id="join-signin" hidden><a class="account-button" href="index.html" style="display:inline-block;text-align:center;text-decoration:none">Go to sign in</a></p>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    // Alumni invite emails link here (?code=...). The code works for 48 hours: our server swaps it
+    // for a fresh one-time sign-in link, which opens the page to set a name and password.
+    import { SUPABASE_URL } from './js/supabase-config.js';
+
+    const code = new URLSearchParams(location.search).get('code') || '';
+    history.replaceState(null, '', location.pathname); // keep the code out of the address bar and history
+
+    function stop(heading, text, showSignIn) {
+      document.getElementById('join-heading').textContent = heading;
+      document.getElementById('join-intro').textContent = '';
+      const m = document.getElementById('join-message');
+      m.textContent = text;
+      m.className = 'account-message visible error';
+      document.getElementById('join-signin').hidden = !showSignIn;
+    }
+
+    try {
+      const res = await fetch(SUPABASE_URL + '/functions/v1/alumni-join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.url) location.replace(body.url);
+      else if (body.reason === 'joined') stop("You're already set up", body.error, true);
+      else if (body.reason === 'expired') stop('This invite expired', body.error, false);
+      else stop("This invite didn't work", body.error || 'Try the link again in a minute.', false);
+    } catch {
+      stop("This invite didn't work", 'Check your connection and open the link again.', false);
+    }
+  </script>
+</body>
+</html>
