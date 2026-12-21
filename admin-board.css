@@ -48,6 +48,13 @@
 .role-tag.vp { background: var(--text); color: #fff; border-color: var(--text); }
 .role-tag.associate { background: #fff; color: var(--orange-deeper); border-color: var(--orange-pale); }
 .role-tag.general { background: #f4f4f5; color: #3f3f46; border-color: var(--border); }
+.role-tag.inactive { background: #fff; color: #71717a; border-color: var(--border); border-style: dashed; }
+.card-tags { display: inline-flex; gap: .3rem; flex: none; }
+.member-card-body label.mc-inactive { display: flex; flex-direction: row; gap: .6rem; align-items: flex-start; text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--text); }
+.member-card-body label.mc-inactive[hidden] { display: none; }
+.mc-inactive input { margin-top: .25rem; width: auto; }
+.mc-inactive span { display: flex; flex-direction: column; gap: .15rem; }
+.mc-inactive small { color: var(--text-muted); font-weight: 400; }
 .role-tag.alumni { background: #e6f0ec; color: #2f6150; border-color: #c9dfd6; }
 .role-tag.none { background: #fef3f2; color: #b42318; border-color: #fecdca; }
 .warn-tag { border-radius: 999px; padding: .1rem .5rem; font-size: .72rem; font-weight: 500; background: var(--orange-tint); color: var(--orange-deeper); }

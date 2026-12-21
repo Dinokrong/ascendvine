@@ -209,7 +209,7 @@ async function loadMemberships() {
 
   const { data, error } = await supabase
     .from('semester_memberships')
-    .select('role, semesters(name, starts_on, ends_on, is_active)')
+    .select('role, inactive, semesters(name, starts_on, ends_on, is_active)')
     .eq('user_id', user.id);
 
   if (error) throw error;
