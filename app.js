@@ -93,6 +93,19 @@
           vids.insertAdjacentHTML('afterend', '<a href="aig-pastwork.html"' + (page === 'aig-pastwork.html' ? ' class="active"' : '') + '>Past Work</a>');
       }
 
+      // Nav order: Past Work, Question Bank, Leaderboard, Study Guide, Videos.
+      if (navCenter) {
+        var NAV_ORDER = ['aig-pastwork.html', 'questionbank.html', 'leaderboard', 'studyguide.html', 'videos.html'];
+        var navKey = function(el) {
+          if (el.classList.contains('nav-menu')) return el.querySelector('[href^="leaderboard.html"]') ? 'leaderboard' : '';
+          return (el.getAttribute('href') || '').split(/[?#]/)[0];
+        };
+        var navRank = function(el) { var i = NAV_ORDER.indexOf(navKey(el)); return i === -1 ? NAV_ORDER.length : i; };
+        Array.prototype.slice.call(navCenter.children)
+          .sort(function(a, b) { return navRank(a) - navRank(b); })
+          .forEach(function(el) { navCenter.appendChild(el); });
+      }
+
       // Interview Practice beta: admins only, loaded only on the Question Bank.
       if (page === 'questionbank.html') import('./js/interview.js?v=6').catch(function() {});
 
