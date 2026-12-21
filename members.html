@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Avine — Admin</title>
+  <title>Avine — Members &amp; Groups</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -181,8 +181,10 @@
       return { admin: 'Admin', president: 'President', senior: 'Senior', vp: 'Vice President', associate: 'Associate', analyst: 'Analyst', general: 'General', alumni: 'Alumni' }[role] || role;
     }
 
-    function roleOptions(selected) {
-      return ROLES.map(role =>
+    // Roles a President may give (and change people between). Admin, President and Alumni are Admin-only.
+    const PRESIDENT_ROLES = ['senior', 'vp', 'associate', 'analyst', 'general'];
+    function roleOptions(selected, allowed = ROLES) {
+      return allowed.map(role =>
         '<option value="' + role + '"' + (role === selected ? ' selected' : '') + '>' +
         roleLabel(role) + '</option>'
       ).join('');
@@ -259,7 +261,7 @@
       document.getElementById('admin-eyebrow').textContent = admin ? 'Account administration' : 'Group management';
       document.getElementById('admin-intro').textContent = admin
         ? 'Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.'
-        : 'As President you can create and edit groups and drag Vice Presidents, Associates, and Analysts between them. Admins handle accounts and roles.';
+        : 'As President you can create and edit groups, drag Vice Presidents, Associates, and Analysts between them, and switch roles between Analyst, Associate, VP, Senior and General. Admins handle accounts.';
       syncMakeCurrent();
     }
 
@@ -516,18 +518,23 @@
       document.getElementById('mc-first').value = profile.first_name || '';
       document.getElementById('mc-last').value = profile.last_name || '';
       document.getElementById('mc-year').value = profile.graduation_year || '';
-      document.getElementById('mc-role').innerHTML = (role ? '' : '<option value="" selected>No role this semester</option>') + roleOptions(role);
-      fillGroupSelect(role, groupOf(profile.id));
-      // Presidents can move people between groups but can't edit profiles, roles, or delete accounts.
+      // Presidents can switch people between Analyst, Associate, VP, Senior and General, and move them
+      // between groups; they can't edit profiles, touch Admins/Presidents/Alumni, or delete accounts.
       const admin = isAdminHere();
+      const presidentCanEdit = !admin && (!role || PRESIDENT_ROLES.includes(role));
+      const allowedRoles = admin ? ROLES : (presidentCanEdit ? PRESIDENT_ROLES : (role ? [role] : []));
+      document.getElementById('mc-role').innerHTML = (role ? '' : '<option value="" selected>No role this semester</option>') + roleOptions(role, allowedRoles);
+      fillGroupSelect(role, groupOf(profile.id));
       ['mc-first', 'mc-last', 'mc-year'].forEach(id => { document.getElementById(id).readOnly = !admin; });
-      document.getElementById('mc-role').disabled = !admin;
+      document.getElementById('mc-role').disabled = !admin && !presidentCanEdit;
       document.getElementById('mc-delete').hidden = !admin;
       const canHandOver = !admin && profile.id !== myId && role && !['admin', 'president'].includes(role);
       document.getElementById('mc-handover').hidden = !canHandOver;
       const note = document.getElementById('mc-president-note');
       note.hidden = admin;
-      note.textContent = 'Only Admins can change roles or profiles. You can move people between groups.';
+      note.textContent = presidentCanEdit
+        ? 'You can switch roles between Analyst, Associate, VP, Senior and General, and move people between groups. Only Admins can edit profiles.'
+        : 'Only Admins can change an Admin, President or Alumni role, or edit profiles.';
       memberDialog.showModal();
     }
 
