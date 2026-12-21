@@ -40,7 +40,7 @@
     import { supabase, requireApprovedUser, fillSemesterSelect } from './js/auth-client.js';
     import { downloadSubmissionPdf, downloadQuizPdf } from './js/quiz-pdf.js';
 
-    const ALLOWED_ROLES = ['admin', 'senior', 'vp'];
+    const ALLOWED_ROLES = ['admin', 'president', 'senior', 'vp'];
     const message = document.getElementById('grading-message');
     const semesterSelect = document.getElementById('semester-select');
     const grid = document.getElementById('grading-grid');
@@ -80,7 +80,7 @@
 
       if (error) throw error;
       memberships = (data || []).filter(item => ALLOWED_ROLES.includes(item.role));
-      if (!memberships.length) throw new Error('Quiz grading is available only to Admins, Seniors, and Vice Presidents.');
+      if (!memberships.length) throw new Error('Quiz grading is available only to Admins, group leaders, and Vice Presidents.');
 
       fillSemesterSelect(semesterSelect, memberships);
     }
@@ -206,6 +206,6 @@
       grid.hidden = true;
     }
   </script>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>
