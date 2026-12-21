@@ -1,17 +1,19 @@
-// Reports active Question Bank time for the practice leaderboard.
+// Reports active study time (Question Bank and Videos) for the practice leaderboard.
 // The page only says "still here and in use"; the database measures the time
 // between reports and credits at most 120 seconds per report.
 import { supabase } from './auth-client.js';
 
 const HEARTBEAT_MS = 60000;
 const IDLE_AFTER_MS = 60000;
+// On the Videos page, time counts whenever the page is open in front (people watch without clicking).
+const ALWAYS_ON = /(^|\/)videos\.html$/.test(location.pathname);
 
 let lastInteraction = Date.now();
 let reporting = false;
 
 function isActive() {
   return document.visibilityState === 'visible' &&
-    Date.now() - lastInteraction < IDLE_AFTER_MS;
+    (ALWAYS_ON || Date.now() - lastInteraction < IDLE_AFTER_MS);
 }
 
 function beat(resume) {
