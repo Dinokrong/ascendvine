@@ -129,7 +129,7 @@ where semester.name = 'Fall 2026'
 on conflict (semester_id, user_id) do update set role = 'admin';
 ```
 
-After this, that user can open `admin.html` to approve accounts, assign roles,
+After this, that user can open `members.html` to approve accounts, assign roles,
 create named Senior-led groups, and place Vice Presidents, Associates, and Analysts in them.
 
 ## Approval flow

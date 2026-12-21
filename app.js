@@ -32,7 +32,7 @@
       // Study Guide, Videos, and their Profile.
       var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
-        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'admin.html', 'question-reports.html'];
+        'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'members.html', 'question-reports.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -42,7 +42,7 @@
       var currentRow = memberships.filter(function(item) { return item.semesters && item.semesters.is_active; })[0];
       var alumni = currentRow ? currentRow.role === 'alumni' : (roles.length > 0 && roles.every(function(role) { return role === 'alumni'; }));
       var ALUMNI_BLOCKED = ['groups.html', 'quizzes.html', 'quiz.html', 'grading.html', 'grade-quiz.html', 'quiz-release.html',
-        'quiz-admin.html', 'admin.html', 'question-reports.html'];
+        'quiz-admin.html', 'members.html', 'question-reports.html'];
       if (alumni && ALUMNI_BLOCKED.indexOf(page) !== -1) {
         window.location.replace('home.html');
         return;
@@ -102,12 +102,12 @@
         roleMenu = '';
       } else if (has('admin')) {
         roleMenu = navMenu('Admin', [
-          link('admin.html', 'Members &amp; Groups'),
+          link('members.html', 'Members &amp; Groups'),
           link('quiz-admin.html', 'Manage Quizzes'),
           link('question-reports.html', 'Question Reports')
         ]);
       } else if (has('president')) {
-        roleMenu = navMenu('President', [link('admin.html', 'Groups')]);
+        roleMenu = navMenu('President', [link('members.html', 'Groups')]);
       } else if (has('senior')) {
         roleMenu = navMenu('Senior', [
           link('quiz-release.html', 'Release Quizzes'),
