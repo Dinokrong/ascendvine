@@ -41,8 +41,14 @@
   flex: none; border-radius: 999px; padding: .12rem .55rem; font-size: .72rem; font-weight: 500;
   background: var(--orange-tint); color: var(--orange-deeper); border: 1px solid var(--orange-pale);
 }
+/* One color per role: oranges for leadership, then ink, tints, gray and sage */
+.role-tag.admin { background: var(--orange-deeper); color: #fff; border-color: var(--orange-deeper); }
+.role-tag.president { background: var(--orange); color: #fff; border-color: var(--orange); }
+.role-tag.senior { background: var(--orange-pale); color: #7a4a14; border-color: #e3c99c; }
 .role-tag.vp { background: var(--text); color: #fff; border-color: var(--text); }
-.role-tag.senior, .role-tag.admin, .role-tag.general { background: #f4f4f5; color: #3f3f46; border-color: var(--border); }
+.role-tag.associate { background: #fff; color: var(--orange-deeper); border-color: var(--orange-pale); }
+.role-tag.general { background: #f4f4f5; color: #3f3f46; border-color: var(--border); }
+.role-tag.alumni { background: #e6f0ec; color: #2f6150; border-color: #c9dfd6; }
 .role-tag.none { background: #fef3f2; color: #b42318; border-color: #fecdca; }
 .warn-tag { border-radius: 999px; padding: .1rem .5rem; font-size: .72rem; font-weight: 500; background: var(--orange-tint); color: var(--orange-deeper); }
 .others-list { display: flex; flex-wrap: wrap; gap: .45rem; }

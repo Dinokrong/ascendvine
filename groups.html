@@ -103,7 +103,7 @@
 
     async function refresh() {
       const semesterId = semesterSelect.value;
-      const [groupResult, memberResult, roleResult] = await Promise.all([
+      const [groupResult, memberResult, roleResult, leaderResult] = await Promise.all([
         supabase.from('groups')
           .select('id, name, senior_id, photo_path')
           .eq('semester_id', semesterId)
@@ -113,10 +113,13 @@
           .eq('semester_id', semesterId),
         supabase.from('semester_memberships')
           .select('user_id, role')
-          .eq('semester_id', semesterId)
+          .eq('semester_id', semesterId),
+        supabase.from('group_leaders')
+          .select('group_id, user_id, added_at, groups!inner(semester_id)')
+          .eq('groups.semester_id', semesterId)
       ]);
 
-      for (const result of [groupResult, memberResult, roleResult]) {
+      for (const result of [groupResult, memberResult, roleResult, leaderResult]) {
         if (result.error) throw result.error;
       }
 
@@ -126,6 +129,7 @@
       const roles = roleResult.data || [];
       const ids = [...new Set([
         ...groups.map(group => group.senior_id),
+        ...(leaderResult.data || []).map(item => item.user_id),
         ...groupMemberships.map(member => member.user_id)
       ])];
 
@@ -140,12 +144,15 @@
       }
 
       if (!groups.length) {
-        grid.innerHTML = '<div class="group-empty-state"><h2>No group assigned yet</h2><p>An Admin will place you into a Senior-led group.</p></div>';
+        grid.innerHTML = '<div class="group-empty-state"><h2>No group assigned yet</h2><p>An Admin or President will place you into a group.</p></div>';
         return;
       }
 
       grid.innerHTML = groups.map(group => {
-        const senior = profiles.find(profile => profile.id === group.senior_id);
+        const leaderIds = (leaderResult.data || []).filter(item => item.group_id === group.id)
+          .sort((a, b) => (b.user_id === group.senior_id) - (a.user_id === group.senior_id)).map(item => item.user_id);
+        if (!leaderIds.length && group.senior_id) leaderIds.push(group.senior_id);
+        const leaders = leaderIds.map(id => profiles.find(profile => profile.id === id)).filter(Boolean);
         const members = groupMemberships
           .filter(member => member.group_id === group.id)
           .map(member => ({
@@ -155,7 +162,7 @@
           .filter(item => item.profile)
           .sort(byRoleThenLastName);
 
-        const canEditPhoto = viewerIsAdmin || group.senior_id === currentUser.id;
+        const canEditPhoto = viewerIsAdmin || leaderIds.includes(currentUser.id);
         const photo = group.photo_path ? supabase.storage.from('group-photos').getPublicUrl(group.photo_path).data.publicUrl : '';
         const photoActions = !canEditPhoto ? '' : '<div class="group-photo-actions">' +
           (photo
@@ -167,8 +174,8 @@
           '<div class="group-banner">' +
             '<div class="group-photo"' + (photo ? ' style="background-image:url(\'' + esc(photo) + '\')" role="img" aria-label="' + esc(group.name) + ' group photo">'
               : ' aria-hidden="true">' + esc(group.name.replace(/^Group\s+/i, '').charAt(0).toUpperCase())) + '</div>' +
-            '<div class="group-banner-text"><span>Senior-led group</span><h2>' + esc(group.name) + '</h2>' +
-              '<p>Senior <strong>' + esc(nameOf(senior)) + '</strong></p>' + photoActions + '</div>' +
+            '<div class="group-banner-text"><span>AIG group</span><h2>' + esc(group.name) + '</h2>' +
+              '<p>Led by <strong>' + leaders.map(person => esc(nameOf(person))).join(' &amp; ') + '</strong></p>' + photoActions + '</div>' +
           '</div>' +
           '<div class="group-member-list">' +
             (members.length ? members.map(item =>
@@ -258,6 +265,6 @@
       showError(error.message || 'Unable to load groups.');
     }
   </script>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

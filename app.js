@@ -107,7 +107,11 @@
           link('question-reports.html', 'Question Reports')
         ]);
       } else if (has('president')) {
-        roleMenu = navMenu('President', [link('members.html', 'Groups')]);
+        roleMenu = navMenu('President', [
+          link('members.html', 'Groups'),
+          link('quiz-release.html', 'Release Quizzes'),
+          link('grading.html', 'Grade Quizzes')
+        ]);
       } else if (has('senior')) {
         roleMenu = navMenu('Senior', [
           link('quiz-release.html', 'Release Quizzes'),

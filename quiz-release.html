@@ -61,10 +61,10 @@
         .from('semester_memberships')
         .select('semester_id, role, semesters(name, is_active, starts_on)')
         .eq('user_id', user.id)
-        .eq('role', 'senior');
+        .in('role', ['senior', 'president']);
 
       if (error) throw error;
-      if (!data?.length) throw new Error('Quiz release is available only to Seniors.');
+      if (!data?.length) throw new Error('Quiz release is available only to group leaders (Seniors and Presidents).');
 
       fillSemesterSelect(semesterSelect, data);
     }
@@ -73,9 +73,9 @@
       const semesterId = semesterSelect.value;
       const [groupResult, quizResult, releaseResult] = await Promise.all([
         supabase.from('groups')
-          .select('id, name, senior_id')
+          .select('id, name, senior_id, group_leaders!inner(user_id)')
           .eq('semester_id', semesterId)
-          .eq('senior_id', user.id)
+          .eq('group_leaders.user_id', user.id)
           .order('name'),
         supabase.from('quizzes')
           .select('id, title, description, status, updated_at')
@@ -92,7 +92,7 @@
       releases = releaseResult.data || [];
 
       if (!groups.length) {
-        list.innerHTML = '<div class="group-empty-state"><h2>No groups assigned</h2><p>An Admin must assign you as the Senior for a group before you can release quizzes.</p></div>';
+        list.innerHTML = '<div class="group-empty-state"><h2>No groups assigned</h2><p>An Admin or President must make you a leader of a group before you can release quizzes.</p></div>';
         return;
       }
 
@@ -179,6 +179,6 @@
       showMessage(error.message || 'Unable to load quiz releases.');
     }
   </script>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

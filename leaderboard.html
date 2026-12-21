@@ -227,7 +227,7 @@
         podium.innerHTML = ranked.slice(0, 3).map(team =>
           '<div class="podium-place"><span class="podium-rank">' + (PLACES[Number(team.rank) - 1] || '#' + esc(team.rank)) + '</span>' +
           '<strong>' + esc(team.group_name) + '</strong>' +
-          '<span>Senior ' + esc(team.senior_name) + ' · team score ' + esc(team.team_score) + '</span></div>'
+          '<span>Led by ' + esc(team.senior_name) + ' · team score ' + esc(team.team_score) + '</span></div>'
         ).join('');
         podium.hidden = !ranked.length;
         const leaderPhoto = ranked.length && Number(ranked[0].rank) === 1 ? photoUrl(ranked[0].photo_path) : '';
@@ -240,7 +240,7 @@
             '<div class="leaderboard-person team-person">' +
               '<span class="team-photo"' + (photo ? ' style="background-image:url(\'' + esc(photo) + '\')"' : '') + '>' +
                 (photo ? '' : esc(team.group_name.replace(/^Group\s+/i, '').charAt(0))) + '</span>' +
-              '<span><strong>' + esc(team.group_name) + '</strong><span>Senior ' + esc(team.senior_name) + '</span></span></div>' +
+              '<span><strong>' + esc(team.group_name) + '</strong><span>Led by ' + esc(team.senior_name) + '</span></span></div>' +
             config.cells(team).map(cell => '<span>' + cell + '</span>').join('') +
           '</div>';
         }).join('') + (ranked.length ? '' : '<div class="leaderboard-empty">Team scores appear once grading starts on a quiz.</div>');
@@ -276,6 +276,6 @@
       showError(error.message || 'Unable to load standings.');
     }
   </script>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

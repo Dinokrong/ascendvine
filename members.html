@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="account.css">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="stylesheet" href="admin-board.css?v=3">
+  <link rel="stylesheet" href="admin-board.css?v=4">
 </head>
 <body>
   <nav class="navbar">
@@ -145,6 +145,7 @@
     let memberships = [];
     let groups = [];
     let groupMemberships = [];
+    let groupLeaders = [];
 
     function esc(value) {
       return String(value ?? '')
@@ -190,9 +191,16 @@
       ).join('');
     }
 
-    function seniorOptions(selected, placeholder = 'Choose a Senior…') {
+    // Groups are led by Seniors or Presidents (a group can have several leaders).
+    const LEADER_ROLES = ['senior', 'president'];
+    function leadersOf(group) {
+      return groupLeaders.filter(item => item.group_id === group.id)
+        .sort((a, b) => (b.user_id === group.senior_id) - (a.user_id === group.senior_id))
+        .map(item => byId(item.user_id)).filter(Boolean);
+    }
+    function seniorOptions(selected, placeholder = 'Choose a group leader…') {
       const seniors = memberships
-        .filter(item => item.role === 'senior')
+        .filter(item => LEADER_ROLES.includes(item.role))
         .map(item => profiles.find(profile => profile.id === item.user_id))
         .filter(Boolean);
 
@@ -239,11 +247,14 @@
           .order('name'),
         supabase.from('group_memberships')
           .select('group_id, user_id')
-          .eq('semester_id', semesterId)
+          .eq('semester_id', semesterId),
+        supabase.from('group_leaders')
+          .select('group_id, user_id, added_at, groups!inner(semester_id)')
+          .eq('groups.semester_id', semesterId)
       ]);
 
       for (const result of results) if (result.error) throw result.error;
-      [profiles, memberships, groups, groupMemberships] = results.map(result => result.data || []);
+      [profiles, memberships, groups, groupMemberships, groupLeaders] = results.map(result => result.data || []);
 
       applyAccess();
       renderPending();
@@ -349,7 +360,7 @@
     // Board: Unassigned first, then one column per Senior-led group.
     function renderGroups() {
       const seniorSelect = document.getElementById('group-senior');
-      seniorSelect.innerHTML = seniorOptions('', 'Choose group Senior…');
+      seniorSelect.innerHTML = seniorOptions('', 'Choose group leader…');
 
       const query = document.getElementById('board-search').value.trim().toLowerCase();
       const matches = profile => !query || displayName(profile).toLowerCase().includes(query) ||
@@ -370,7 +381,7 @@
               '<h3>' + esc(group.name) + '</h3>' +
               '<span>' + all.length + ' member' + (all.length === 1 ? '' : 's') + '</span>' +
               '<button type="button" class="col-menu-button" data-group-menu="' + group.id + '" aria-label="Group options for ' + esc(group.name) + '">⋯</button></div>' +
-            '<div class="col-sub">Senior · <b>' + esc(displayName(byId(group.senior_id))) + '</b></div>' +
+            '<div class="col-sub">Led by · <b>' + (leadersOf(group).map(person => esc(displayName(person))).join(' &amp; ') || '—') + '</b></div>' +
             '<div class="col-sub">' + counts[0] + ' VP · ' + counts[1] + ' Associate · ' + counts[2] + ' Analyst</div>' +
             '<div class="size-bar"><i style="width:' + Math.round(all.length / biggest * 100) + '%"></i></div>'
           : '<div class="col-title"><h3>Unassigned</h3>' +
@@ -621,11 +632,14 @@
 
     function openGroupMenu(button) {
       const group = groups.find(item => item.id === button.dataset.groupMenu);
-      const seniors = memberships.filter(item => item.role === 'senior').map(item => byId(item.user_id)).filter(Boolean);
+      const seniors = memberships.filter(item => LEADER_ROLES.includes(item.role)).map(item => byId(item.user_id)).filter(Boolean)
+        .sort((a, b) => displayName(a).localeCompare(displayName(b)));
+      const leading = new Set(leadersOf(group).map(person => person.id));
       openMenu(button,
         '<h5>' + esc(group.name) + '</h5><button type="button" data-rename>Rename…</button>' +
-        '<button type="button" data-photo>' + (group.photo_path ? 'Change photo…' : 'Add photo…') + '</button><hr><h5>Senior</h5>' +
-        seniors.map(senior => '<button type="button" data-senior="' + senior.id + '"' + (senior.id === group.senior_id ? ' class="cur"' : '') + '>' + esc(displayName(senior)) + '</button>').join('') +
+        '<button type="button" data-photo>' + (group.photo_path ? 'Change photo…' : 'Add photo…') + '</button><hr><h5>Leaders · click to add or remove</h5>' +
+        seniors.map(senior => '<button type="button" data-senior="' + senior.id + '"' + (leading.has(senior.id) ? ' class="cur"' : '') + '>' + esc(displayName(senior)) +
+          (roleOf(senior.id) === 'president' ? ' <small>(President)</small>' : '') + '</button>').join('') +
         '<hr><button type="button" class="danger" data-delete-group>Delete group…</button>',
         { group: group.id });
     }
@@ -650,9 +664,11 @@
             'Group renamed to ' + name.trim() + '.');
         }
         if (option.dataset.senior) {
-          return run('Unable to change the Senior.',
-            supabase.rpc('admin_update_group', { target_group: group.id, group_name: group.name, target_senior: option.dataset.senior }),
-            displayName(byId(option.dataset.senior)) + ' now leads ' + group.name + '.');
+          const who = displayName(byId(option.dataset.senior));
+          const removing = option.classList.contains('cur');
+          return run('Unable to change the group leaders.',
+            supabase.rpc('admin_toggle_group_leader', { target_group: group.id, target_user: option.dataset.senior }),
+            removing ? who + ' no longer leads ' + group.name + '.' : who + ' now also leads ' + group.name + '.');
         }
         if (option.hasAttribute('data-delete-group')) {
           closeMenus();
@@ -877,6 +893,6 @@
       document.querySelectorAll('.admin-section').forEach(section => section.hidden = true);
     }
   </script>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>
