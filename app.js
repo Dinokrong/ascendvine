@@ -30,7 +30,11 @@
 
       // General members (outside the group) only get Home, Question Bank,
       // Study Guide, Videos, and their Profile.
-      var generalOnly = roles.length > 0 && roles.every(function(role) { return role === 'general'; });
+      var currentRow = memberships.filter(function(item) { return item.semesters && item.semesters.is_active; })[0];
+      // Inactive this semester (set by an Admin or President): treated like a General member, but keeps
+      // their role label and Past Work.
+      var generalOnly = (roles.length > 0 && roles.every(function(role) { return role === 'general'; })) ||
+        !!(currentRow && currentRow.inactive);
       var MEMBER_PAGES = ['leaderboard.html', 'quiz-leaderboard.html', 'groups.html', 'quizzes.html', 'quiz.html',
         'grading.html', 'grade-quiz.html', 'quiz-release.html', 'quiz-admin.html', 'members.html', 'question-reports.html'];
       if (generalOnly && MEMBER_PAGES.indexOf(page) !== -1) {
@@ -39,7 +43,6 @@
       }
       // Alumni (this semester's role, or their only role) see what analysts see, but have no
       // quizzes, group, or role pages.
-      var currentRow = memberships.filter(function(item) { return item.semesters && item.semesters.is_active; })[0];
       var alumni = currentRow ? currentRow.role === 'alumni' : (roles.length > 0 && roles.every(function(role) { return role === 'alumni'; }));
       var ALUMNI_BLOCKED = ['groups.html', 'quizzes.html', 'quiz.html', 'grading.html', 'grade-quiz.html', 'quiz-release.html',
         'quiz-admin.html', 'members.html', 'question-reports.html'];
@@ -98,7 +101,7 @@
 
       // Role-only pages sit under the member's role.
       var roleMenu = '';
-      if (alumni) {
+      if (alumni || generalOnly) {
         roleMenu = '';
       } else if (has('admin')) {
         roleMenu = navMenu('Admin', [

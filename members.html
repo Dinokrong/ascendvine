@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="account.css">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="stylesheet" href="admin-board.css?v=4">
+  <link rel="stylesheet" href="admin-board.css?v=5">
 </head>
 <body>
   <nav class="navbar">
@@ -71,7 +71,7 @@
 
     <section class="admin-section">
       <h2>Not in a group</h2>
-      <p class="board-note">Seniors, Admins, General members, Alumni, and anyone without a role this semester. Click a card to change role or delete.</p>
+      <p class="board-note" id="others-note">Seniors, Admins, General members, Alumni, inactive members, and anyone without a role this semester. Click a card to change role or delete.</p>
       <div id="others-list" class="others-list"></div>
     </section>
   </main>
@@ -118,6 +118,8 @@
         <label>Role<select id="mc-role"></select></label>
         <label class="member-card-wide">Group<select id="mc-group"></select>
           <small id="mc-group-note"></small></label>
+        <label class="member-card-wide mc-inactive" id="mc-inactive-row"><input type="checkbox" id="mc-inactive">
+          <span>Inactive this semester<small>Keeps their role, but takes them out of their group, quizzes and the leaderboards. They can still see Past Work.</small></span></label>
       </div>
       <p class="member-card-wide mc-president-note" id="mc-president-note" hidden></p>
       <footer class="member-card-foot">
@@ -239,7 +241,7 @@
           .select('id, email, first_name, last_name, graduation_year, approval_status')
           .order('created_at'),
         supabase.from('semester_memberships')
-          .select('user_id, role')
+          .select('user_id, role, inactive')
           .eq('semester_id', semesterId),
         supabase.from('groups')
           .select('id, name, senior_id, photo_path')
@@ -272,7 +274,10 @@
       document.getElementById('admin-eyebrow').textContent = admin ? 'Account administration' : 'Group management';
       document.getElementById('admin-intro').textContent = admin
         ? 'Approve accounts, then drag Vice Presidents, Associates, and Analysts into Senior-led groups.'
-        : 'As President you can create and edit groups, drag Vice Presidents, Associates, and Analysts between them, and switch roles between Analyst, Associate, VP, Senior and General. Admins handle accounts.';
+        : 'As President you can create and edit groups, drag Vice Presidents, Associates, and Analysts between them, switch roles between Analyst, Associate, VP, Senior and General, and mark people inactive. Admins handle accounts.';
+      document.getElementById('others-note').textContent = admin
+        ? 'Seniors, Admins, General members, Alumni, inactive members, and anyone without a role this semester. Click a card to change role or delete.'
+        : 'Seniors, Admins, Alumni, inactive members, and anyone without a role this semester. Click a card to change their role or mark them active.';
       syncMakeCurrent();
     }
 
@@ -348,13 +353,15 @@
     const byId = id => profiles.find(profile => profile.id === id);
     const roleOf = userId => memberships.find(item => item.user_id === userId)?.role || null;
     const groupOf = userId => groupMemberships.find(item => item.user_id === userId)?.group_id || null;
+    const isInactive = userId => !!memberships.find(item => item.user_id === userId)?.inactive;
 
     function memberCard(profile, draggable) {
       const role = roleOf(profile.id);
       return '<div class="board-card" data-user="' + profile.id + '" data-email="' + esc(profile.email) + '" draggable="' + draggable + '"' +
         ' tabindex="0" role="button" aria-haspopup="menu">' +
         '<span>' + esc(displayName(profile)) + '</span>' +
-        '<span class="role-tag ' + (role || 'none') + '">' + (role ? roleLabel(role) : 'No role') + '</span></div>';
+        '<span class="card-tags"><span class="role-tag ' + (role || 'none') + '">' + (role ? roleLabel(role) : 'No role') + '</span>' +
+        (isInactive(profile.id) ? '<span class="role-tag inactive">Inactive</span>' : '') + '</span></div>';
     }
 
     // Board: Unassigned first, then one column per Senior-led group.
@@ -366,7 +373,7 @@
       const matches = profile => !query || displayName(profile).toLowerCase().includes(query) ||
         (profile.email || '').toLowerCase().includes(query);
       const approved = profiles.filter(profile => profile.approval_status === 'approved');
-      const groupable = approved.filter(profile => GROUP_ROLES.includes(roleOf(profile.id)));
+      const groupable = approved.filter(profile => GROUP_ROLES.includes(roleOf(profile.id)) && !isInactive(profile.id));
       const inGroup = groupId => groupable.filter(profile => groupOf(profile.id) === groupId);
       const biggest = Math.max(1, ...groups.map(group => inGroup(group.id).length));
 
@@ -399,7 +406,9 @@
     function renderRoster() {
       const query = document.getElementById('board-search').value.trim().toLowerCase();
       const others = profiles
-        .filter(profile => profile.approval_status === 'approved' && !GROUP_ROLES.includes(roleOf(profile.id)))
+        .filter(profile => profile.approval_status === 'approved' && (!GROUP_ROLES.includes(roleOf(profile.id)) || isInactive(profile.id)))
+        // Presidents don't see General members.
+        .filter(profile => isAdminHere() || roleOf(profile.id) !== 'general')
         .filter(profile => !query || displayName(profile).toLowerCase().includes(query))
         .sort(byRoleThenLastName);
       document.getElementById('others-list').innerHTML = others.length
@@ -505,8 +514,15 @@
       return 'Class of ' + year + (name ? ' · ' + name : '');
     }
 
-    function fillGroupSelect(role, current) {
+    function fillGroupSelect(role, current, inactive = false) {
       const select = document.getElementById('mc-group');
+      document.getElementById('mc-inactive-row').hidden = !GROUP_ROLES.includes(role);
+      if (inactive) {
+        select.innerHTML = '<option value="">Not in a group (inactive)</option>';
+        select.disabled = true;
+        document.getElementById('mc-group-note').textContent = 'Untick Inactive to put them back in a group.';
+        return;
+      }
       const eligible = GROUP_ROLES.includes(role);
       select.innerHTML = '<option value="">' + (eligible ? 'Unassigned' : 'Not in a group') + '</option>' +
         groups.map(group => '<option value="' + group.id + '"' + (group.id === current ? ' selected' : '') + '>' + esc(group.name) + '</option>').join('');
@@ -535,7 +551,9 @@
       const presidentCanEdit = !admin && (!role || PRESIDENT_ROLES.includes(role));
       const allowedRoles = admin ? ROLES : (presidentCanEdit ? PRESIDENT_ROLES : (role ? [role] : []));
       document.getElementById('mc-role').innerHTML = (role ? '' : '<option value="" selected>No role this semester</option>') + roleOptions(role, allowedRoles);
-      fillGroupSelect(role, groupOf(profile.id));
+      document.getElementById('mc-inactive').checked = isInactive(profile.id);
+      document.getElementById('mc-inactive').disabled = !admin && !presidentCanEdit;
+      fillGroupSelect(role, groupOf(profile.id), isInactive(profile.id));
       ['mc-first', 'mc-last', 'mc-year'].forEach(id => { document.getElementById(id).readOnly = !admin; });
       document.getElementById('mc-role').disabled = !admin && !presidentCanEdit;
       document.getElementById('mc-delete').hidden = !admin;
@@ -544,13 +562,16 @@
       const note = document.getElementById('mc-president-note');
       note.hidden = admin;
       note.textContent = presidentCanEdit
-        ? 'You can switch roles between Analyst, Associate, VP, Senior and General, and move people between groups. Only Admins can edit profiles.'
+        ? 'You can switch roles between Analyst, Associate, VP, Senior and General, mark people inactive, and move people between groups. General members are hidden from you. Only Admins can edit profiles.'
         : 'Only Admins can change an Admin, President or Alumni role, or edit profiles.';
       memberDialog.showModal();
     }
 
     document.getElementById('mc-role').addEventListener('change', event => {
-      fillGroupSelect(event.target.value, groupOf(cardUser));
+      fillGroupSelect(event.target.value, groupOf(cardUser), document.getElementById('mc-inactive').checked);
+    });
+    document.getElementById('mc-inactive').addEventListener('change', event => {
+      fillGroupSelect(document.getElementById('mc-role').value, groupOf(cardUser), event.target.checked);
     });
     document.getElementById('mc-year').addEventListener('input', event => {
       document.getElementById('member-card-class').textContent = classLabel(Number(event.target.value) || null);
@@ -588,7 +609,15 @@
           if (result.error) throw result.error;
           changes.push('role');
         }
-        if (GROUP_ROLES.includes(role) && group !== (groupOf(profile.id) || null)) {
+        const inactive = GROUP_ROLES.includes(role) && document.getElementById('mc-inactive').checked;
+        if (GROUP_ROLES.includes(role) && inactive !== isInactive(profile.id)) {
+          const result = await supabase.rpc('admin_set_member_inactive', {
+            target_semester: semesterSelect.value, target_user: profile.id, make_inactive: inactive
+          });
+          if (result.error) throw result.error;
+          changes.push(inactive ? 'marked inactive' : 'marked active');
+        }
+        if (GROUP_ROLES.includes(role) && !inactive && group !== (groupOf(profile.id) || null)) {
           const result = group
             ? await supabase.rpc('admin_assign_group_member', { target_group: group, target_user: profile.id })
             : await supabase.rpc('admin_remove_group_member', { target_semester: semesterSelect.value, target_user: profile.id });
@@ -893,6 +922,6 @@
       document.querySelectorAll('.admin-section').forEach(section => section.hidden = true);
     }
   </script>
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=48"></script>
 </body>
 </html>
