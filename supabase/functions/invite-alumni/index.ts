@@ -4,7 +4,8 @@
 //    address, but only for this invite).
 // 2. Sends Supabase's "Invite user" email through the same sender as the verification emails.
 //    Creating the invite makes the account at once: approved, with the Alumni role.
-// 3. The link opens reset-password.html, where they add their name and choose a password.
+// 3. The email (Supabase invite template) links to join.html?code=<token>, which works for 48 hours
+//    (alumni-join makes a fresh sign-in link), then reset-password.html to add a name and password.
 //
 // The email text is edited in Supabase → Authentication → Emails → "Invite user".
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -57,12 +58,16 @@ Deno.serve(async (req) => {
   });
 
   // Someone who already has a working account gets a role change instead of an invite.
-  const { data: existing } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
+  const { data: existing } = await admin.from("profiles").select("id, first_name, last_name").eq("email", email).maybeSingle();
   if (existing) {
     const { data: authUser } = await admin.auth.admin.getUserById(existing.id);
     if (authUser?.user?.email_confirmed_at) {
+      const unfinished = !(existing.first_name || "").trim() && !(existing.last_name || "").trim();
+      const invited = !!(await admin.from("alumni_invites").select("email").eq("email", email).maybeSingle()).data;
       return reply(409, {
-        error: "This email already has an account. Find them below and change their role to Alumni.",
+        error: invited && unfinished
+          ? "They opened their invite but didn't finish. They can click \"Forgot your password?\" on the sign-in page to finish setting up."
+          : "This email already has an account. Find them below and change their role to Alumni.",
       });
     }
   }
@@ -70,10 +75,20 @@ Deno.serve(async (req) => {
   // A secret code on the invite tells the database this account came from an Admin's invite.
   const token = crypto.randomUUID();
   const hadInvite = !!(await admin.from("alumni_invites").select("email").eq("email", email).maybeSingle()).data;
+  // sent_at starts the 48-hour window for the email's link (see alumni-join).
+  const sent_at = new Date().toISOString();
   const { error: saveError } = hadInvite
-    ? await admin.from("alumni_invites").update({ token }).eq("email", email)
-    : await admin.from("alumni_invites").insert({ email, invited_by: caller.user.id, token });
+    ? await admin.from("alumni_invites").update({ token, sent_at }).eq("email", email)
+    : await admin.from("alumni_invites").insert({ email, invited_by: caller.user.id, token, sent_at });
   if (saveError) return reply(500, { error: "Could not save the invite. Try again." });
+
+  // On a resend the account already exists: put the new code on it, since the email reads it from there.
+  if (existing) {
+    const { data: authUser } = await admin.auth.admin.getUserById(existing.id);
+    await admin.auth.admin.updateUserById(existing.id, {
+      user_metadata: { ...(authUser?.user?.user_metadata ?? {}), alumni_invite: token },
+    });
+  }
 
   const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: origin + "/reset-password.html",
