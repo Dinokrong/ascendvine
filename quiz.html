@@ -35,7 +35,7 @@
     <section class="quiz-result-summary" id="quiz-result" hidden></section>
     <section id="quiz-questions" class="quiz-question-list"></section>
     <div id="quiz-submit-bar" class="quiz-submit-bar" hidden>
-      <div><strong>Ready to turn it in?</strong><span>Submission locks your answers for grading.</span></div>
+      <div><strong>Ready to turn it in?</strong><span>Once you submit, you can't change your answers.</span></div>
       <button id="submit-quiz" class="admin-action" type="button">Submit quiz</button>
     </div>
   </main>
@@ -157,7 +157,7 @@
       document.title = 'Avine — ' + quiz.title;
       description.textContent = quiz.description || 'Answer every question, then submit your quiz for grading.';
 
-      if (!questions.length) throw new Error('This quiz does not contain any questions yet.');
+      if (!questions.length) throw new Error('This quiz has no questions yet.');
 
       // Once graded, show the correct answers and who graded it.
       let answerKeys = [];
@@ -308,6 +308,6 @@
       showMessage(error.message || 'Unable to open this quiz.');
     }
   </script>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

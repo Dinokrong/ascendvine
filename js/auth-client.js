@@ -48,7 +48,7 @@ export async function signUp({ email, password, firstName, lastName, graduationY
 
   if (error) {
     if (/email rate limit exceeded/i.test(error.message || '')) {
-      throw new Error('The verification email limit was reached. Please wait about an hour and try again, or ask an administrator to finish configuring the production email sender.');
+      throw new Error('We hit the limit for verification emails. Wait about an hour and try again, or let an Admin know.');
     }
     throw error;
   }
@@ -86,8 +86,8 @@ export async function signIn(email, password) {
   if (profile.approval_status !== 'approved') {
     await supabase.auth.signOut();
     const message = profile.approval_status === 'rejected'
-      ? 'This account request was not approved. Contact an administrator if you believe this is an error.'
-      : 'Your email is verified. An administrator must approve your account before you can enter.';
+      ? 'Your account request was not approved. If you think that is a mistake, contact an Admin.'
+      : 'Your email is verified. An Admin still has to approve your account before you can get in.';
     throw new Error(message);
   }
 

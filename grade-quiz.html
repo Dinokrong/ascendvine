@@ -122,7 +122,7 @@
       summary.innerHTML = '<strong>Left the quiz page ' + events.length + (events.length === 1 ? ' time' : ' times') +
         '</strong><span>' + esc(formatAway(events)) + ' away in total' +
         (onQuestions.length ? ' · while on question ' + onQuestions.join(', ') : '') + '.</span>' +
-        '<span>Switching tabs, windows, or apps is recorded. It may be innocent, but it is worth a look.</span>';
+        '<span>Switching tabs, windows, or apps is recorded. It could be nothing, but it is worth a look.</span>';
       summary.hidden = false;
     }
 
@@ -310,6 +310,6 @@
       showMessage(error.message || 'Unable to load this submission.');
     }
   </script>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>
