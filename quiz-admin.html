@@ -24,7 +24,7 @@
       <div>
         <div class="home-eyebrow">Quiz administration</div>
         <h1>Upload a weekly quiz</h1>
-        <p>Paste chapter-organized questions and the matching answer key. Avine validates each pair before creating a draft.</p>
+        <p>Paste the questions, grouped by chapter, and the matching answer key. Avine checks each pair before creating a draft.</p>
       </div>
       <label class="admin-semester-picker">
         Semester
@@ -65,7 +65,7 @@
       </div>
 
       <div class="quiz-builder-actions">
-        <button id="preview-quiz" class="admin-action secondary" type="button">Validate and preview</button>
+        <button id="preview-quiz" class="admin-action secondary" type="button">Check and preview</button>
         <button id="upload-quiz" class="admin-action" type="button" disabled>Create draft quiz</button>
       </div>
 
@@ -76,7 +76,7 @@
       <div class="admin-section-heading">
         <div>
           <h2>Uploaded quizzes</h2>
-          <p>Drafts remain Admin-only. Mark a quiz ready when Seniors may release it to their groups.</p>
+          <p>Only Admins can see drafts. Mark a quiz ready when Seniors can release it to their groups.</p>
         </div>
       </div>
       <nav class="quiz-admin-filters" id="quiz-filters" aria-label="Filter quizzes"></nav>
@@ -403,7 +403,7 @@
         });
         if (result.error) throw result.error;
 
-        showMessage('Draft quiz created. It remains hidden until you mark it ready.', 'success');
+        showMessage('Draft quiz created. It stays hidden until you mark it ready.', 'success');
         parsedRows = [];
         preview.hidden = true;
         document.getElementById('quiz-title').value = '';
@@ -462,6 +462,6 @@
       document.querySelectorAll('.quiz-builder, .admin-section').forEach(section => section.hidden = true);
     }
   </script>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

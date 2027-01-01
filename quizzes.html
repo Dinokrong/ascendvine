@@ -28,7 +28,7 @@
       <div>
         <div class="home-eyebrow">Weekly learning</div>
         <h1>Your quizzes</h1>
-        <p>Select a released quiz to start or continue your work.</p>
+        <p>Pick a quiz to start, or continue one you already began.</p>
       </div>
       <label class="admin-semester-picker">Semester<select id="semester-select"></select></label>
     </header>
@@ -90,7 +90,7 @@
       const quizIds = [...new Set(releases.map(item => item.quiz_id))];
 
       if (!quizIds.length) {
-        list.innerHTML = '<div class="group-empty-state"><h2>No quizzes released yet</h2><p>Your Senior will push each weekly quiz when your group is ready.</p></div>';
+        list.innerHTML = '<div class="group-empty-state"><h2>No quizzes released yet</h2><p>Your Senior will release each weekly quiz when your group is ready.</p></div>';
         return;
       }
 
@@ -113,7 +113,7 @@
       );
 
       if (!visibleReleases.length) {
-        list.innerHTML = '<div class="group-empty-state"><h2>No quizzes released yet</h2><p>Your Senior will push each weekly quiz when your group is ready.</p></div>';
+        list.innerHTML = '<div class="group-empty-state"><h2>No quizzes released yet</h2><p>Your Senior will release each weekly quiz when your group is ready.</p></div>';
         return;
       }
 
@@ -162,6 +162,6 @@
       showMessage(error.message || 'Unable to load quizzes.');
     }
   </script>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

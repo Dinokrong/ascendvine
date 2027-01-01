@@ -11,9 +11,9 @@ const vframe = document.getElementById('rl-vframe');
 
 // Folder colors and names, in shelf order.
 const SHELVES = {
-  pitches:   { name: 'End of Semester Pitches', desc: 'Semesters of teams exploring different investment ideas, taking each one from first research to a full valuation and a final call.' },
-  midterms:  { name: 'Midterm Presentations', desc: 'Semesters of building industry primers, each one a team\'s deep dive into how a market works and what drives it.' },
-  weekly:    { name: 'Weekly Market Updates', desc: 'Short weekly recaps of the markets and the news that moved them, prepared by members each week.' },
+  pitches:   { name: 'End of Semester Pitches', desc: 'Investment ideas our teams worked on each semester, from first research to a full valuation and a final call.' },
+  midterms:  { name: 'Midterm Presentations', desc: 'Industry primers our teams built each semester, each on how a market works and what drives it.' },
+  weekly:    { name: 'Weekly Market Updates', desc: 'Short recaps of the markets and the news that moved them, written by members each week.' },
   templates: { name: 'Templates & Guides',    desc: 'Resume and cover letter templates, presentation guides, and sample decks to start from.' },
 };
 

@@ -64,7 +64,7 @@
             <input id="signup-password" name="password" type="password" minlength="10" autocomplete="new-password" required>
           </div>
           <button class="account-button" type="submit">Create account</button>
-          <p class="account-help">Account access requires email verification. Access and roles are assigned by an administrator.</p>
+          <p class="account-help">You'll need to verify your email first. Then an Admin approves your account and sets your role.</p>
         </form>
       </section>
     </div>
@@ -143,7 +143,7 @@
           graduationYear: document.getElementById('signup-year').value
         });
         signUpForm.reset();
-        showMessage('Check your Emory inbox to verify your email. After verification, an administrator must approve your account.', 'success');
+        showMessage('Check your Emory inbox for a link to verify your email. After that, an Admin has to approve your account.', 'success');
       });
     });
 
@@ -151,7 +151,7 @@
       const email = document.getElementById('signin-email').value;
       try {
         await sendPasswordReset(email);
-        showMessage('If an eligible account exists, a password-reset email has been sent.', 'success');
+        showMessage('If there is an account with that email, we sent it a password reset link.', 'success');
       } catch (error) {
         showMessage(error.message || 'Unable to send the password-reset email.');
       }
@@ -161,7 +161,7 @@
     if (!isSupabaseConfigured || query.has('setup')) {
       showMessage('Account infrastructure is ready, but the Supabase project has not been connected yet.');
     } else if (query.get('approval') === 'pending') {
-      showMessage('Your email is verified, but an administrator must approve your account before you can enter.', 'success');
+      showMessage('Your email is verified. An Admin still has to approve your account before you can get in.', 'success');
     } else {
       getVerifiedUser().then(user => {
         if (user) window.location.replace('home.html');

@@ -260,7 +260,7 @@ dlg.setAttribute('aria-labelledby', 'iv-q');
 dlg.innerHTML = `<div class="iv-in">
   <div class="iv-head"><span class="iv-badge" id="iv-topic"></span><span class="iv-pill">Beta</span>
     <button type="button" class="iv-x" id="iv-close" aria-label="Close">×</button></div>
-  <p class="iv-private" role="note"><b>Private:</b> this video is only visible to you. It isn't saved or uploaded anywhere — not on this device, not on our servers — and it's erased as soon as you close this window.</p>
+  <p class="iv-private" role="note"><b>Private:</b> only you can see this video. It isn't saved or uploaded anywhere, including this device and our servers, and it's erased as soon as you close this window.</p>
   <p class="iv-q" id="iv-q"></p>
   <div class="iv-stage">
     <video id="iv-live" muted playsinline autoplay></video>
